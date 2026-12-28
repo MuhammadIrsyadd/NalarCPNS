@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.log
+.vite/
+NalarCPNS-*.zip
+.env
+.env.*
+!.env.example
