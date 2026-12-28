@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, Bookmark, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleHelp, Clock3, GraduationCap, History, Layers3, ListChecks, LockKeyhole, Play, RotateCcw, ShieldCheck, Sparkles, Target, Trash2, Trophy, X } from 'lucide-react'
 import { categories, type Category, type Difficulty, type ExamConfig, type Result, type Session } from './types.ts'
-import { exams, hotsExam, info, RULE_SOURCE, RULE_YEAR, topics } from './data/catalog.ts'
+import { exams, info, RULE_SOURCE, RULE_YEAR, sourceExams, topics } from './data/catalog.ts'
 import { questions } from './data/questions.ts'
 import { psychotestHref, psychotestModes } from './data/psychotest.ts'
 import { KraepelinSheet, PsychotestCards } from './Psychotest.tsx'
@@ -115,7 +115,8 @@ export function ExamPage({session,onChange,onFinish}:{session:Session;onChange:(
   const selected=session.answers[q.id],marked=session.marked.includes(q.id),practice=session.mode==='practice'
   const inventory=q.format==='preference', kraepelin=session.config.id==='kraepelin'
   const unit=inventory?'pasangan':kraepelin?'isian':'soal'
-  const exit=psychotestHref(session.config.id)??(practice&&session.config.id!==hotsExam.id?'#/materi':'#/tryout')
+  const sourcePack=sourceExams.some(exam=>exam.id===session.config.id)
+  const exit=psychotestHref(session.config.id)??(practice&&!sourcePack?'#/materi':'#/tryout')
   const move=(i:number)=>{onChange({...session,index:Math.max(0,Math.min(total-1,i))});setShowNumbers(false)}
   function setAnswer(questionId: string, answer: string){
     if((practice&&selected)||remainingSeconds(session.deadline)===0)return
@@ -129,11 +130,15 @@ export function ExamPage({session,onChange,onFinish}:{session:Session;onChange:(
     <div className="exam-topbar"><a className="text-link" href={exit}><ArrowLeft size={17}/> Simpan &amp; keluar</a><div><h1>{session.config.name}</h1><span>{answered} dari {total} {unit} dijawab</span></div>{remaining!==null?<div className={'timer '+(remaining<=60?'danger':'')}><Clock3 size={20}/><span>{timeText(remaining)}</span></div>:<span className="tag teal">Latihan mandiri</span>}</div>
     <div className="exam-progress"><ProgressBar value={answered/total*100}/></div>
     {kraepelin?<><KraepelinSheet session={session} onAnswer={setAnswer}/><div className="psychotest-finish"><button className="button primary" onClick={()=>setConfirm(true)}>Selesaikan latihan <Check size={18}/></button></div></>:
-    <div className="exam-layout"><article className="card question-card"><div className="question-top"><div className="question-label"><span>{inventory?'Pasangan':'Soal'} {session.index+1} <small>/ {total}</small></span><CategoryTag category={q.category}/><span className="question-topic">{topicName(q)}</span></div><button aria-pressed={marked} className={'button secondary mark-button '+(marked?'marked':'')} onClick={()=>onChange({...session,marked:marked?session.marked.filter(x=>x!==q.id):[...session.marked,q.id]})}><Bookmark size={17} fill={marked?'currentColor':'none'}/><span>{marked?'Ditandai':'Ragu-ragu'}</span></button></div>
+    <div className="exam-layout"><article className="card question-card"><div className="question-top"><div className="question-label"><span>{inventory?'Pasangan':'Soal'} {session.index+1} <small>/ {total}</small></span><CategoryTag category={q.category}/><span className="question-topic">{topicName(q)}</span>{q.scoring==='ungraded'&&<span className="question-topic">Tanpa skor</span>}</div><button aria-pressed={marked} className={'button secondary mark-button '+(marked?'marked':'')} onClick={()=>onChange({...session,marked:marked?session.marked.filter(x=>x!==q.id):[...session.marked,q.id]})}><Bookmark size={17} fill={marked?'currentColor':'none'}/><span>{marked?'Ditandai':'Ragu-ragu'}</span></button></div>
       <QuestionView question={q} answer={selected} onAnswer={practice&&selected?undefined:id=>setAnswer(q.id,id)} showExplanation={practice&&!!selected}/>
       <div className="question-footer"><button className="button secondary" disabled={session.index===0} onClick={()=>move(session.index-1)}><ChevronLeft size={18}/> Sebelumnya</button><button className="button secondary mobile-numbers" onClick={()=>setShowNumbers(!showNumbers)}><Layers3 size={17}/> Nomor</button>{session.index<total-1?<button className="button primary" onClick={()=>move(session.index+1)}>Selanjutnya <ChevronRight size={18}/></button>:<button className="button primary" onClick={()=>setConfirm(true)}>Selesai <Check size={18}/></button>}</div>
     </article><aside className={'card number-panel '+(showNumbers?'show':'')}><div className="section-heading compact"><h2>Navigasi soal</h2><button className="icon-button close-number" onClick={()=>setShowNumbers(false)} aria-label="Tutup navigasi"><X size={19}/></button></div><div className="nav-summary"><b>{answered}/{total}</b><span>Terjawab</span></div>
-      {categories.filter(c=>session.questions.some(q=>q.category===c)).map(c=><div className="number-group" key={c}><div className="number-category"><CategoryTag category={c}/><span>{session.questions.filter(q=>q.category===c&&session.answers[q.id]).length}/{session.questions.filter(q=>q.category===c).length}</span></div><div className="number-grid">{session.questions.map((item,i)=>item.category===c&&<button key={item.id} onClick={()=>move(i)} aria-label={'Soal '+(i+1)+(session.answers[item.id]?', dijawab':', belum dijawab')+(session.marked.includes(item.id)?', ditandai':'')} aria-current={session.index===i?'step':undefined} className={'number '+(session.answers[item.id]?'answered ':'')+(session.marked.includes(item.id)?'flagged ':'')+(session.index===i?'current':'')}>{i+1}{session.marked.includes(item.id)&&<i/>}</button>)}</div></div>)}
+      {categories.filter(c=>session.questions.some(q=>q.category===c)).map(c=><div className="number-group" key={c}><div className="number-category"><CategoryTag category={c}/><span>{session.questions.filter(q=>q.category===c&&session.answers[q.id]).length}/{session.questions.filter(q=>q.category===c).length}</span></div><div className="number-grid">{session.questions.map((item,i)=>{
+        if(item.category!==c)return null
+        const number=i+1
+        return <button key={item.id} onClick={()=>move(i)} aria-label={'Soal '+number+(session.answers[item.id]?', dijawab':', belum dijawab')+(session.marked.includes(item.id)?', ditandai':'')} aria-current={session.index===i?'step':undefined} className={'number '+(session.answers[item.id]?'answered ':'')+(session.marked.includes(item.id)?'flagged ':'')+(session.index===i?'current':'')}>{number}{session.marked.includes(item.id)&&<i/>}</button>
+      })}</div></div>)}
       <div className="legend"><span><i className="legend-dot answered"/> Dijawab</span><span><i className="legend-dot"/> Kosong</span><span><i className="legend-dot flagged"/> Ragu-ragu</span></div><button className="button primary full" onClick={()=>setConfirm(true)}>Selesaikan {practice||psychotestHref(session.config.id)?'latihan':'ujian'}</button></aside></div>}
     {confirm&&<Dialog title="Selesaikan sesi?" onClose={()=>setConfirm(false)}><p>{answered} dari {total} {unit} telah dijawab. {!inventory&&total-answered>0?'Jawaban kosong mendapat nilai 0. ':''}Setelah dikumpulkan, jawaban tidak dapat diubah.</p><div className="modal-actions"><button className="button secondary" onClick={()=>setConfirm(false)}>Kembali</button><button className="button primary" onClick={onFinish}>Kumpulkan jawaban <Check size={17}/></button></div></Dialog>}
   </div>
@@ -142,8 +147,8 @@ export function ResultPage({result}:{result:Result}){
   const s=result.session,stats=summarize(s)
   const [filter,setFilter]=useState<'all'|'missed'>('all'),[cat,setCat]=useState<Category|'all'>('all'),[expanded,setExpanded]=useState<string[]>([])
   const inventory=s.questions[0].format==='preference', mode=psychotestModes.find(mode=>mode.id===s.config.id)
-  const hots=s.config.id===hotsExam.id
-  const retry=psychotestHref(s.config.id)??(s.mode==='practice'&&!hots?'#/materi':'#/tryout')
+  const sourcePack=sourceExams.some(exam=>exam.id===s.config.id)
+  const retry=psychotestHref(s.config.id)??(s.mode==='practice'&&!sourcePack?'#/materi':'#/tryout')
   const seconds=elapsed(result)
   if(inventory)return <>
     <Breadcrumb items={[{name:'Riwayat',href:'#/riwayat'},{name:'Hasil'}]}/>
@@ -164,10 +169,21 @@ export function ResultPage({result}:{result:Result}){
       {accuracy&&<article className="card score-card"><div className="score-top"><Clock3 size={19}/><b>Kecepatan</b></div><strong className="score-number">{seconds?Math.round(stats.answered*60/seconds):'—'}</strong><div className="score-caption">Jawaban per menit</div></article>}
     </div>
     {s.config.official&&<p className="disclaimer">Ambang batas kebutuhan umum TA {RULE_YEAR}. Memenuhi ambang simulasi bukan jaminan kelulusan seleksi sebenarnya.</p>}
-    {!hots&&<section className="card topics-results"><div className="section-heading compact"><h2>Topik yang perlu diperkuat</h2><Target size={21}/></div>{stats.topics.filter(t=>t.percent<100).length?stats.topics.filter(t=>t.percent<100).slice(0,5).map(t=><div className="topic-result" key={t.category+t.topic}><div><CategoryTag category={t.category}/><b>{topicName(t)}</b></div><div className="topic-result-progress"><ProgressBar value={t.percent} category={t.category}/><span>{t.percent}%</span></div><a href={psychotestHref(t.topic)??'#/materi/'+t.category+'/'+t.topic} className="text-link">Pelajari <ChevronRight size={15}/></a></div>):<p>Semua topik pada sesi ini memperoleh nilai maksimal. Lanjutkan latihan untuk menjaga konsistensi.</p>}</section>}
+    {!sourcePack&&<section className="card topics-results"><div className="section-heading compact"><h2>Topik yang perlu diperkuat</h2><Target size={21}/></div>{stats.topics.filter(t=>t.percent<100).length?stats.topics.filter(t=>t.percent<100).slice(0,5).map(t=><div className="topic-result" key={t.category+t.topic}><div><CategoryTag category={t.category}/><b>{topicName(t)}</b></div><div className="topic-result-progress"><ProgressBar value={t.percent} category={t.category}/><span>{t.percent}%</span></div><a href={psychotestHref(t.topic)??'#/materi/'+t.category+'/'+t.topic} className="text-link">Pelajari <ChevronRight size={15}/></a></div>):<p>Semua topik pada sesi ini memperoleh nilai maksimal. Lanjutkan latihan untuk menjaga konsistensi.</p>}</section>}
     <div className="section-heading"><div><h2>Pembahasan soal</h2><p>Periksa kunci, jawabanmu, dan alasan di balik penilaian.</p></div></div>
     <div className="review-controls"><div className="segmented"><button className={filter==='all'?'active':''} onClick={()=>setFilter('all')}>Semua soal</button><button className={filter==='missed'?'active':''} onClick={()=>setFilter('missed')}>Perlu diulang</button></div><select aria-label="Filter kategori" value={cat} onChange={e=>setCat(e.target.value as Category|'all')}><option value="all">Semua kategori</option>{stats.byCategory.map(c=><option key={c.category} value={c.category}>{info[c.category].name}</option>)}</select></div>
-    <div className="review-list">{filtered.length?filtered.map(q=>{const p=scoreQuestion(q,s.answers[q.id]),open=expanded.includes(q.id),n=s.questions.findIndex(item=>item.id===q.id)+1;return <article className="card review-card" key={q.id}><button className="review-trigger" aria-expanded={open} onClick={()=>setExpanded(prev=>open?prev.filter(id=>id!==q.id):[...prev,q.id])}><span className={'review-number '+(p===maximum(q)?'good':'low')}>{n}</span><div><div className="review-tags"><CategoryTag category={q.category}/><span>{topicName(q)}</span></div><strong>{q.prompt}</strong></div><span className={'review-score '+(p===maximum(q)?'positive':'')}>{p}/{maximum(q)}</span><ChevronRight className={open?'rotated':''} size={20}/></button>{open&&<div className="review-body"><QuestionView question={q} answer={s.answers[q.id]} showExplanation/></div>}</article>}):<Empty title="Tidak ada soal pada filter ini" description="Pilih kategori atau tampilkan semua soal."/>}</div>
+    <div className="review-list">{filtered.length?filtered.map(q=>{
+      const points=scoreQuestion(q,s.answers[q.id]), max=maximum(q), open=expanded.includes(q.id)
+      const number=s.questions.findIndex(item=>item.id===q.id)+1
+      const perfect=max>0&&points===max
+      return <article className="card review-card" key={q.id}>
+        <button className="review-trigger" aria-expanded={open} onClick={()=>setExpanded(prev=>open?prev.filter(id=>id!==q.id):[...prev,q.id])}>
+          <span className={'review-number '+(perfect?'good':max?'low':'')}>{number}</span>
+          <div><div className="review-tags"><CategoryTag category={q.category}/><span>{topicName(q)}</span></div><strong>{q.prompt}</strong></div>
+          <span className={'review-score '+(perfect?'positive':'')}>{max?points+'/'+max:'Tanpa skor'}</span><ChevronRight className={open?'rotated':''} size={20}/>
+        </button>{open&&<div className="review-body"><QuestionView question={q} answer={s.answers[q.id]} showExplanation/></div>}
+      </article>
+    }):<Empty title="Tidak ada soal pada filter ini" description="Pilih kategori atau tampilkan semua soal."/>}</div>
   </>
 }
 export function HistoryPage({state,onClear}:{state:AppState;onClear:()=>void}){

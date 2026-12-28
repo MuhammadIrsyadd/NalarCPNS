@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, ChevronRight, Clock3, GraduationCap, History, Home as HomeIcon, ListChecks, LockKeyhole, TriangleAlert } from 'lucide-react'
 import { categories, type Category, type Difficulty, type ExamConfig, type Session } from './types.ts'
-import { hotsExam, info } from './data/catalog.ts'
+import { info, sourceExams } from './data/catalog.ts'
 import { psychotestModes } from './data/psychotest.ts'
 import { CategoryIcon, Empty, Logo } from './components.tsx'
 import { Dialog, ExamPage, HistoryPage, Home, Lesson, Materials, PracticeSetup, ResultPage, Tryouts } from './pages.tsx'
 import { PsychotestSetup } from './Psychotest.tsx'
-import { createExam, createHotsPractice, createPractice, createPsychotest, maximum, scoreQuestion, totalQuestions } from './lib/engine.ts'
+import { createExam, createSourcePractice, createPractice, createPsychotest, maximum, scoreQuestion, totalQuestions } from './lib/engine.ts'
 import { clearState, EMPTY, loadState, saveState, type AppState } from './lib/storage.ts'
+const disclaimerKey='nalarcpns-disclaimer-seen'
 const nav=[{path:'/',name:'Beranda',Icon:HomeIcon},{path:'/materi',name:'Materi',Icon:BookOpen},{path:'/tryout',name:'Tryout',Icon:ListChecks},{path:'/riwayat',name:'Riwayat',Icon:History}]
 function currentPath(){const raw=window.location.hash.slice(1);return raw.startsWith('/')?raw:'/'}
 function go(path:string){window.location.hash='#'+path}
@@ -25,6 +26,10 @@ export default function App(){
   const [state,setState]=useState<AppState>(initial.data),stateRef=useRef(state)
   const [storageError,setStorageError]=useState<string|null>(initial.error)
   const [notice,setNotice]=useState<string|null>(null)
+  const [showDisclaimer,setShowDisclaimer]=useState(()=>{
+    try{return sessionStorage.getItem(disclaimerKey)!=='1'}
+    catch{return true}
+  })
   const [chosenExam,setChosenExam]=useState<ExamConfig|null>(null)
   const [pending,setPending]=useState<Session|null>(null)
   const path=useRoute(),parts=path.split('/').filter(Boolean),first=parts[0],cat=parts[1]&&isCategory(parts[1])?parts[1]:undefined
@@ -56,6 +61,11 @@ export default function App(){
     commit({...stateRef.current,active:fresh});setPending(null);setChosenExam(null);go('/ujian')
   }
   function start(session:Session){if(stateRef.current.active){setChosenExam(null);setPending(session)}else activate(session)}
+  function dismissDisclaimer(){
+    setShowDisclaimer(false)
+    try{sessionStorage.setItem(disclaimerKey,'1')}
+    catch{/* The user can continue even when browser storage is unavailable. */}
+  }
   function errorMessage(error:unknown){setNotice(error instanceof Error?error.message:'Terjadi kesalahan. Coba lagi.')}
   function startExam(config:ExamConfig){try{start(createExam(config))}catch(e){errorMessage(e)}}
   const mistakeIds=[...new Set(state.results.flatMap(r=>r.session.questions.filter(q=>scoreQuestion(q,r.session.answers[q.id])<maximum(q)).map(q=>q.id)))]
@@ -66,7 +76,7 @@ export default function App(){
   function erase(){const err=clearState();const fresh={...EMPTY,results:[],learned:[]};stateRef.current=fresh;setState(fresh);setStorageError(err)}
   const result=first==='hasil'?state.results.find(r=>r.session.id===parts[1]):undefined
   const subtest=first==='materi'&&cat==='psiko'?psychotestModes.find(mode=>mode.subtest===parts[2])?.subtest:undefined
-  const chosenHots=chosenExam?.id===hotsExam.id
+  const sourceExam=sourceExams.find(exam=>exam.id===chosenExam?.id)
   let page
   if(!first)page=<Home state={state}/>
   else if(subtest)page=<PsychotestSetup subtest={subtest} active={state.active} onStart={mode=>{try{start(createPsychotest(mode))}catch(e){errorMessage(e)}}}/>
@@ -89,6 +99,10 @@ export default function App(){
       <footer className="footer"><span>© {new Date().getFullYear()} NalarCPNS · <strong className="footer-credit">by muhirsyad</strong></span><span>Platform latihan independen · Bukan situs resmi BKN</span></footer></div>
     </main>
     <Navigation path={path} mobile/>
+    {showDisclaimer&&<Dialog title="Pemberitahuan latihan" onClose={dismissDisclaimer}>
+      <p>Soal dan pembahasan di NalarCPNS hanya untuk latihan dan referensi belajar. Untuk ketentuan seleksi CPNS, gunakan pengumuman resmi dari instansi penyelenggara.</p>
+      <div className="modal-actions"><button className="button primary" onClick={dismissDisclaimer}>Saya mengerti</button></div>
+    </Dialog>}
     {chosenExam&&<Dialog title={chosenExam.name} onClose={()=>setChosenExam(null)}>
       <p>{chosenExam.description}</p>
       <div className="modal-stats"><div><ListChecks size={21}/><strong>{totalQuestions(chosenExam)} soal</strong></div><div><Clock3 size={21}/><strong>{chosenExam.minutes} menit tryout</strong></div></div>
@@ -97,12 +111,12 @@ export default function App(){
         <li>Waktu tryout berjalan sejak Anda menekan mulai, termasuk saat berpindah halaman.</li>
         <li>Selama tryout, Anda dapat menandai ragu-ragu dan mengubah jawaban selama waktu tersedia.</li>
         <li>Jawaban kosong bernilai 0. Kunci dan pembahasan tryout tersedia setelah selesai.</li>
-        {chosenHots&&<li>Mode latihan berjalan tanpa timer dan menampilkan pembahasan setelah setiap jawaban.</li>}
+        {sourceExam&&<li>Mode latihan berjalan tanpa timer dan menampilkan pembahasan setelah setiap jawaban.</li>}
         {chosenExam.official&&<li>Penilaian mengikuti acuan kebutuhan umum TA 2026; tidak menentukan kelulusan resmi.</li>}
       </ul>
       <div className="modal-actions">
         <button className="button secondary" onClick={()=>setChosenExam(null)}>Batal</button>
-        {chosenHots&&<button className="button secondary" onClick={()=>start(createHotsPractice())}>Mulai latihan</button>}
+        {sourceExam&&<button className="button secondary" onClick={()=>start(createSourcePractice(sourceExam))}>Mulai latihan</button>}
         <button className="button primary" onClick={()=>startExam(chosenExam)}>Mulai tryout <ChevronRight size={18}/></button>
       </div>
     </Dialog>}

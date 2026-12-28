@@ -1,7 +1,7 @@
 import { ArrowRight, BookOpen, Brain, Check, ChevronRight, Clock3, Flag, ListChecks, Puzzle, UsersRound, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Category, ExamConfig, Question, QuestionImage } from './types.ts'
-import { hotsExam, info, topics } from './data/catalog.ts'
+import { info, sourceExams, topics } from './data/catalog.ts'
 import { psychotestModes } from './data/psychotest.ts'
 import { maximum, scoreQuestion, totalQuestions } from './lib/engine.ts'
 export const categoryIcons:Record<Category,LucideIcon>={twk:Flag,tiu:Brain,tkp:UsersRound,psiko:Puzzle}
@@ -22,8 +22,9 @@ export function Empty({title,description,action}:{title:string;description:strin
 export function timeText(s:number){const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return h>0? h+':'+String(m).padStart(2,'0')+':'+String(r).padStart(2,'0'):String(m).padStart(2,'0')+':'+String(r).padStart(2,'0')}
 export function durationText(seconds:number){const m=Math.floor(seconds/60),s=seconds%60;return m?m+' mnt '+s+' dtk':s+' dtk'}
 export function topicName(q:{category:Category;topic:string}){
-  if(q.topic===hotsExam.id)return hotsExam.name
-  return topics[q.category].find(t=>t.id===q.topic)?.title??psychotestModes.find(mode=>mode.id===q.topic)?.name??q.topic
+  return topics[q.category].find(t=>t.id===q.topic)?.title
+    ??sourceExams.find(exam=>exam.id===q.topic)?.name
+    ??psychotestModes.find(mode=>mode.id===q.topic)?.name??q.topic
 }
 function QuestionFigure({figure,className}:{figure:QuestionImage;className:string}){
   return <img className={className} src={import.meta.env.BASE_URL+figure.path} alt={figure.alt}/>
@@ -37,6 +38,7 @@ export function DigitInput({label,value,onChange}:{label:string;value?:string;on
     }}/>
 }
 export function QuestionView({question,answer,onAnswer,showExplanation=false,example=false}:{question:Question;answer?:string;onAnswer?:(id:string)=>void;showExplanation?:boolean;example?:boolean}){
+  const max=maximum(question)
   if(question.format==='digit')return <div className="question-view">
     <p className="question-prompt">{question.prompt}</p>
     {onAnswer?<label className="digit-answer">Angka satuan <DigitInput label="Angka satuan" value={answer} onChange={onAnswer}/></label>
@@ -48,11 +50,11 @@ export function QuestionView({question,answer,onAnswer,showExplanation=false,exa
     {question.image&&<QuestionFigure figure={question.image} className="question-figure"/>}
     <div className={'option-list'+(question.image?' figural-options':'')} role="group" aria-label="Pilihan jawaban">
       {question.options.map((option,i)=>{
-        const selected=answer===option.id, best=option.points===maximum(question)
+        const selected=answer===option.id, best=max>0&&option.points===max
         return <button type="button" key={option.id} disabled={!onAnswer} aria-pressed={selected} onClick={()=>onAnswer?.(option.id)}
-          className={'answer-option'+(selected?' selected':'')+(showExplanation&&best?' best':'')+(showExplanation&&selected&&!best?' missed':'')}>
+          className={'answer-option'+(selected?' selected':'')+(showExplanation&&best?' best':'')+(showExplanation&&max>0&&selected&&!best?' missed':'')}>
           <span className="option-letter">{letters[i]}</span><span className="option-text">{option.image?<QuestionFigure figure={option.image} className="option-figure"/>:option.text}</span>
-          {showExplanation&&question.category==='tkp'?<span className="option-score">{option.points} poin</span>:showExplanation&&best?<Check size={20} className="positive"/>:selected?<span className="selection-dot"/>:null}
+          {showExplanation&&question.category==='tkp'&&!question.scoring?<span className="option-score">{option.points} poin</span>:showExplanation&&best?<Check size={20} className="positive"/>:selected?<span className="selection-dot"/>:null}
         </button>
       })}
     </div>
@@ -61,14 +63,24 @@ export function QuestionView({question,answer,onAnswer,showExplanation=false,exa
 }
 export function Explanation({question,answer,example=false}:{question:Question;answer?:string;example?:boolean}){
   if(question.format==='preference')return null
-  const score=scoreQuestion(question,answer),bestIndex=question.options.findIndex(o=>o.points===maximum(question))
-  const best=question.options[bestIndex]
-  return <div className={'explanation '+(score===maximum(question)?'success':'neutral')}>
-    <div className="explanation-head"><ListChecks size={20}/><strong>{answer?question.category==='tkp'?'Bobot jawaban Anda: '+score+'/5':score?'Jawaban benar':'Jawaban belum tepat':example?'Pembahasan contoh':'Tidak dijawab · 0 poin'}</strong></div>
-    <p><b>{question.category==='tkp'?'Pilihan dengan bobot tertinggi':'Kunci jawaban'}: {question.format!=='digit'&&letters[bestIndex]+'. '}{best.text}</b></p>
-    {best.image&&<QuestionFigure figure={best.image} className="option-figure"/>}
-    <p className="explanation-text">{question.explanation}</p>
-    {question.category==='tkp'&&<div className="weight-explanations">{question.options.map((o,i)=><div key={o.id}><b>{letters[i]} · {o.points}/5</b><span>{o.reason}</span></div>)}</div>}
+  const max=maximum(question),score=scoreQuestion(question,answer),scored=max>0
+  const weighted=question.category==='tkp'&&!question.scoring
+  const keys=scored?question.options.flatMap((option,index)=>option.points===max?[{option,index}]:[]):[]
+  const keyText=keys.map(({option,index})=>question.format==='digit'?option.text:letters[index]+'. '+option.text).join(' / ')
+  let feedback='Refleksi tanpa skor'
+  if(scored){
+    if(!answer)feedback=example?'Pembahasan contoh':'Tidak dijawab · 0 poin'
+    else if(weighted)feedback='Bobot jawaban Anda: '+score+'/5'
+    else if(question.scoring==='answer-key')feedback=score?'Sesuai jawaban acuan':'Pilihan berbeda dari acuan'
+    else feedback=score?'Jawaban benar':'Jawaban belum tepat'
+  }
+  return <div className={'explanation '+(scored&&score===max?'success':'neutral')}>
+    <div className="explanation-head"><ListChecks size={20}/><strong>{feedback}</strong></div>
+    {scored&&<p><b>{weighted?'Pilihan dengan bobot tertinggi':question.scoring==='answer-key'?'Pilihan acuan':'Kunci jawaban'}: {keyText}</b></p>}
+    {keys.map(({option})=>option.image&&<QuestionFigure key={option.id} figure={option.image} className="option-figure"/>)}
+    {question.explanation&&<p className="explanation-text">{question.explanation}</p>}
+    {question.explanationImage&&<QuestionFigure figure={question.explanationImage} className="question-figure"/>}
+    {weighted&&<div className="weight-explanations">{question.options.map((o,i)=><div key={o.id}><b>{letters[i]} · {o.points}/5</b><span>{o.reason}</span></div>)}</div>}
     {question.source&&<a href={question.source} target="_blank" rel="noreferrer">Rujukan materi ↗</a>}
   </div>
 }

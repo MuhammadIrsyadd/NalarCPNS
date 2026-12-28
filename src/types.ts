@@ -9,6 +9,8 @@ export type Question = {
   format?: 'preference' | 'digit'
   columnPair?: [number, number]
   image?: QuestionImage
+  explanationImage?: QuestionImage
+  scoring?: 'answer-key' | 'ungraded'
 }
 export type Topic = { id: string; title: string; summary: string; sections: { title: string; body: string }[]; tips: string[]; source?: string }
 export type CategoryInfo = { name: string; fullName: string; description: string; icon: string; tone: string }

@@ -1,4 +1,5 @@
 import type { Result, Session } from '../types.ts'
+import { refreshPracticeCopy } from './engine.ts'
 export type AppState = { active:Session|null; results:Result[]; learned:string[] }
 export const EMPTY:AppState={active:null,results:[],learned:[]}
 const KEY='nalarcpns-state-v1'
@@ -8,7 +9,9 @@ export function loadState():{data:AppState;error:string|null} {
     if(!raw) return {data:{...EMPTY,results:[],learned:[]},error:null}
     const parsed=JSON.parse(raw)
     if(!Array.isArray(parsed.results)||!Array.isArray(parsed.learned)) throw new Error('Invalid local data')
-    return {data:{active:parsed.active??null,results:parsed.results,learned:parsed.learned},error:null}
+    const active=parsed.active?refreshPracticeCopy(parsed.active):null
+    const results=parsed.results.map((result:Result)=>({...result,session:refreshPracticeCopy(result.session)}))
+    return {data:{active,results,learned:parsed.learned},error:null}
   } catch {
     return {data:{...EMPTY,results:[],learned:[]},error:'Penyimpanan lokal tidak dapat dibaca. Latihan tetap dapat digunakan, tetapi riwayat mungkin tidak tersimpan.'}
   }

@@ -1,10 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { questions } from '../src/data/questions.ts'
-import { exams,hotsExam,topics } from '../src/data/catalog.ts'
+import { exams,hotsExam,moduleAExam,moduleBExam,topics } from '../src/data/catalog.ts'
 import { hotsQuestions } from '../src/data/hots-02.ts'
+import { moduleAQuestions,moduleBQuestions } from '../src/data/hots-modules.ts'
 import { psychotestModes, psychotestQuestions, kraepelinColumnLength } from '../src/data/psychotest.ts'
-import { createExam, createHotsPractice, createPractice, createPsychotest, maximum, remainingSeconds, scoreQuestion, summarize, totalQuestions } from '../src/lib/engine.ts'
+import { createExam, createPractice, createPsychotest, createSourcePractice, maximum, refreshPracticeCopy, remainingSeconds, scoreQuestion, summarize, totalQuestions } from '../src/lib/engine.ts'
 import { categories } from '../src/types.ts'
 test('bank has 130 unique validated questions and all topics',()=>{
   const expected={twk:30,tiu:35,tkp:45,psiko:20}
@@ -115,7 +116,7 @@ test('running sums carry the units digit, while Kraepelin uses adjacent printed 
 })
 
 test('HOTS keeps the PDF question and option order in both modes and applies its weighted key',()=>{
-  const practice=createHotsPractice(1000), exam=createExam(hotsExam,1000)
+  const practice=createSourcePractice(hotsExam,1000), exam=createExam(hotsExam,1000)
   assert.equal(practice.questions.length,100)
   assert.equal(practice.mode,'practice')
   assert.equal(practice.deadline,null)
@@ -136,4 +137,64 @@ test('HOTS keeps the PDF question and option order in both modes and applies its
   assert.deepEqual(questions[65].options.map(option=>option.points),[3,5,1,2,4])
   assert.deepEqual(questions[99].options.map(option=>option.points),[1,5,2,4,3])
   assert.ok(hotsQuestions.slice(65).every(question=>question.options.map(option=>option.points).sort().join('')==='12345'))
+})
+
+test('module A keeps all 55 questions, shared passages, and figure keys',()=>{
+  const exam=createExam(moduleAExam,1000)
+  const practice=createSourcePractice(moduleAExam,1000)
+  assert.deepEqual(exam.questions,moduleAQuestions)
+  assert.deepEqual(practice.questions,exam.questions)
+  assert.equal(exam.deadline,1000+60*60000)
+  assert.equal(practice.deadline,null)
+  assert.equal(exam.questions.length,55)
+  assert.ok(exam.questions.every(question=>question.category==='tiu'&&question.options.filter(option=>option.points===5).length===1))
+  const visual=exam.questions.filter(question=>question.image)
+  assert.equal(visual.length,10)
+  assert.ok(visual.every(question=>question.options.every(option=>option.image)))
+  assert.match(exam.questions[47].prompt,/Teks A\nTina/)
+  assert.match(exam.questions[51].prompt,/Teks B\nPada suatu jamuan/)
+  assert.match(exam.questions[54].prompt,/Teks C\nPopy/)
+  assert.equal(summarize(exam).skdMax,275)
+})
+
+test('module B skips absent PDF numbers, uses available options, and scores source keys only',()=>{
+  const exam=createExam(moduleBExam,1000), practice=createSourcePractice(moduleBExam,1000)
+  assert.deepEqual(exam.questions,moduleBQuestions)
+  assert.deepEqual(practice.questions,exam.questions)
+  assert.deepEqual(exam.questions.map(question=>Number(question.id.slice(-3))),[
+    ...Array.from({length:25},(_,index)=>index+1),...Array.from({length:29},(_,index)=>index+37),
+  ])
+  assert.equal(exam.deadline,1000+54*60000)
+  assert.equal(practice.deadline,null)
+  assert.equal(summarize(exam).skdMax,265)
+  const reflection=exam.questions.find(question=>question.id==='hots-b-019')!
+  assert.equal(maximum(reflection),0)
+  assert.equal(reflection.options.length,2)
+  exam.answers[reflection.id]='a'
+  assert.equal(summarize(exam).answered,1)
+  assert.equal(summarize(exam).skdScore,0)
+  const flexible=exam.questions.find(question=>question.id==='hots-b-041')!
+  assert.deepEqual(flexible.options.filter(option=>option.points===5).map(option=>option.id),['a','b'])
+  const corrected=exam.questions.find(question=>question.id==='hots-b-054')!
+  assert.equal(corrected.options.length,3)
+  assert.equal(scoreQuestion(corrected,'b'),5)
+})
+
+test('saved HOTS sessions use current wording without changing prior answers or scores',()=>{
+  const session=createSourcePractice(moduleBExam,1000)
+  const question=session.questions.find(item=>item.id==='hots-b-037')!
+  const saved={
+    ...session, answers:{[question.id]:'c'},
+    questions:session.questions.map(item=>item.id===question.id?{
+      ...item, prompt:'Teks PDF lama', explanation:'Pembahasan PDF lama',
+      options:item.options.map(option=>({...option,text:'Pilihan PDF lama'})),
+    }:item),
+  }
+  const updated=refreshPracticeCopy(saved)
+  assert.deepEqual(updated.questions,session.questions)
+  assert.deepEqual(updated.answers,saved.answers)
+  assert.equal(summarize(updated).skdScore,summarize(saved).skdScore)
+  for(const question of [...hotsQuestions,...moduleAQuestions,...moduleBQuestions]){
+    assert.doesNotMatch([question.prompt,question.explanation,...question.options.map(option=>option.text)].join(' '),/\bPDF\b/i)
+  }
 })

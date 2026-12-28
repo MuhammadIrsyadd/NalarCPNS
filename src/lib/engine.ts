@@ -1,9 +1,16 @@
 import { categories } from '../types.ts'
 import type { Category, Difficulty, ExamConfig, Question, Result, Session } from '../types.ts'
-import { BANK_VERSION, hotsExam, THRESHOLDS } from '../data/catalog.ts'
+import { BANK_VERSION, hotsExam, moduleAExam, moduleBExam, THRESHOLDS } from '../data/catalog.ts'
 import { questions } from '../data/questions.ts'
 import { psychotestQuestions, type PsychotestMode } from '../data/psychotest.ts'
 import { hotsQuestions } from '../data/hots-02.ts'
+import { moduleAQuestions, moduleBQuestions } from '../data/hots-modules.ts'
+
+const sourceQuestions = new Map([
+  [hotsExam.id, hotsQuestions],
+  [moduleAExam.id, moduleAQuestions],
+  [moduleBExam.id, moduleBQuestions],
+])
 
 export function shuffle<T>(items: T[], random = Math.random): T[] {
   const a = [...items]
@@ -40,12 +47,31 @@ function startSession(config: ExamConfig, questions: Question[], mode: Session['
     deadline:mode==='exam'||config.minutes?now+config.minutes*60000:null,mode,version:BANK_VERSION}
 }
 export function createExam(config:ExamConfig, now=Date.now()):Session {
-  const chosen=config.id===hotsExam.id?hotsQuestions:categories.flatMap(c=>sampleBalanced(eligible(c),config.quotas[c]))
+  const chosen=sourceQuestions.get(config.id)??categories.flatMap(c=>sampleBalanced(eligible(c),config.quotas[c]))
   return startSession({...config,quotas:{...config.quotas}},chosen,'exam',now)
 }
-export function createHotsPractice(now=Date.now()): Session {
-  const config={...hotsExam,name:'Latihan '+hotsExam.name,minutes:0}
-  return startSession(config,hotsQuestions,'practice',now)
+export function createSourcePractice(exam:ExamConfig, now=Date.now()): Session {
+  const items=sourceQuestions.get(exam.id)
+  if(!items)throw new Error('Paket latihan tidak ditemukan.')
+  const config={...exam,name:'Latihan '+exam.name,minutes:0}
+  return startSession(config,items,'practice',now)
+}
+export function refreshPracticeCopy(session:Session):Session {
+  const current=sourceQuestions.get(session.config.id)
+  if(!current)return session
+  const byId=new Map(current.map(question=>[question.id,question]))
+  return {...session,questions:session.questions.map(saved=>{
+    const question=byId.get(saved.id)
+    if(!question)return saved
+    return {
+      ...saved,
+      prompt:question.prompt,
+      explanation:question.explanation,
+      options:saved.options.map(option=>({
+        ...option,text:question.options.find(currentOption=>currentOption.id===option.id)?.text??option.text,
+      })),
+    }
+  })}
 }
 export function createPsychotest(mode: PsychotestMode, now = Date.now()): Session {
   const pool = psychotestQuestions(mode)
@@ -67,7 +93,7 @@ export function scoreQuestion(question:Question,answer?:string) {
   return question.options.find(o=>o.id===answer)?.points??0
 }
 export function maximum(question:Question) {
-  if(question.format==='preference')return 0
+  if(question.format==='preference'||question.scoring==='ungraded')return 0
   return question.category==='psiko'?1:5
 }
 export function summarize(session:Session) {
