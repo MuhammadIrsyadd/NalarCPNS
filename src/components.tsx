@@ -1,7 +1,8 @@
 import { ArrowRight, BookOpen, Brain, Check, ChevronRight, Clock3, Flag, ListChecks, Puzzle, UsersRound, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { Category, ExamConfig, Question } from './types.ts'
-import { info, topics } from './data/catalog.ts'
+import type { Category, ExamConfig, Question, QuestionImage } from './types.ts'
+import { hotsExam, info, topics } from './data/catalog.ts'
+import { psychotestModes } from './data/psychotest.ts'
 import { maximum, scoreQuestion, totalQuestions } from './lib/engine.ts'
 export const categoryIcons:Record<Category,LucideIcon>={twk:Flag,tiu:Brain,tkp:UsersRound,psiko:Puzzle}
 export const letters=['A','B','C','D','E']
@@ -20,16 +21,37 @@ export function Breadcrumb({items}:{items:{name:string;href?:string}[]}){return 
 export function Empty({title,description,action}:{title:string;description:string;action?:ReactNode}){return <div className="empty"><div className="empty-icon"><BookOpen size={25}/></div><h3>{title}</h3><p>{description}</p>{action}</div>}
 export function timeText(s:number){const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;return h>0? h+':'+String(m).padStart(2,'0')+':'+String(r).padStart(2,'0'):String(m).padStart(2,'0')+':'+String(r).padStart(2,'0')}
 export function durationText(seconds:number){const m=Math.floor(seconds/60),s=seconds%60;return m?m+' mnt '+s+' dtk':s+' dtk'}
-export function topicName(q:{category:Category;topic:string}){return topics[q.category].find(t=>t.id===q.topic)?.title??q.topic}
+export function topicName(q:{category:Category;topic:string}){
+  if(q.topic===hotsExam.id)return hotsExam.name
+  return topics[q.category].find(t=>t.id===q.topic)?.title??psychotestModes.find(mode=>mode.id===q.topic)?.name??q.topic
+}
+function QuestionFigure({figure,className}:{figure:QuestionImage;className:string}){
+  return <img className={className} src={import.meta.env.BASE_URL+figure.path} alt={figure.alt}/>
+}
+export function DigitInput({label,value,onChange}:{label:string;value?:string;onChange:(value:string)=>void}){
+  return <input className="digit-input" type="text" inputMode="numeric" pattern="[0-9]" maxLength={1}
+    aria-label={label} autoComplete="off" value={value??''}
+    onFocus={event=>event.currentTarget.select()}
+    onChange={event=>{
+      if(/^[0-9]?$/.test(event.target.value))onChange(event.target.value)
+    }}/>
+}
 export function QuestionView({question,answer,onAnswer,showExplanation=false,example=false}:{question:Question;answer?:string;onAnswer?:(id:string)=>void;showExplanation?:boolean;example?:boolean}){
+  if(question.format==='digit')return <div className="question-view">
+    <p className="question-prompt">{question.prompt}</p>
+    {onAnswer?<label className="digit-answer">Angka satuan <DigitInput label="Angka satuan" value={answer} onChange={onAnswer}/></label>
+      :<p>Jawabanmu: <b>{answer??'Kosong'}</b></p>}
+    {showExplanation&&<Explanation question={question} answer={answer}/>}
+  </div>
   return <div className="question-view">
     <p className="question-prompt">{question.prompt}</p>
-    <div className="option-list" role="group" aria-label="Pilihan jawaban">
+    {question.image&&<QuestionFigure figure={question.image} className="question-figure"/>}
+    <div className={'option-list'+(question.image?' figural-options':'')} role="group" aria-label="Pilihan jawaban">
       {question.options.map((option,i)=>{
         const selected=answer===option.id, best=option.points===maximum(question)
         return <button type="button" key={option.id} disabled={!onAnswer} aria-pressed={selected} onClick={()=>onAnswer?.(option.id)}
           className={'answer-option'+(selected?' selected':'')+(showExplanation&&best?' best':'')+(showExplanation&&selected&&!best?' missed':'')}>
-          <span className="option-letter">{letters[i]}</span><span className="option-text">{option.text}</span>
+          <span className="option-letter">{letters[i]}</span><span className="option-text">{option.image?<QuestionFigure figure={option.image} className="option-figure"/>:option.text}</span>
           {showExplanation&&question.category==='tkp'?<span className="option-score">{option.points} poin</span>:showExplanation&&best?<Check size={20} className="positive"/>:selected?<span className="selection-dot"/>:null}
         </button>
       })}
@@ -38,11 +60,14 @@ export function QuestionView({question,answer,onAnswer,showExplanation=false,exa
   </div>
 }
 export function Explanation({question,answer,example=false}:{question:Question;answer?:string;example?:boolean}){
-  const score=scoreQuestion(question,answer),best=question.options.find(o=>o.points===maximum(question))!,bestIndex=question.options.findIndex(o=>o.id===best.id)
+  if(question.format==='preference')return null
+  const score=scoreQuestion(question,answer),bestIndex=question.options.findIndex(o=>o.points===maximum(question))
+  const best=question.options[bestIndex]
   return <div className={'explanation '+(score===maximum(question)?'success':'neutral')}>
     <div className="explanation-head"><ListChecks size={20}/><strong>{answer?question.category==='tkp'?'Bobot jawaban Anda: '+score+'/5':score?'Jawaban benar':'Jawaban belum tepat':example?'Pembahasan contoh':'Tidak dijawab · 0 poin'}</strong></div>
-    <p><b>{question.category==='tkp'?'Pilihan dengan bobot tertinggi':'Kunci jawaban'}: {letters[bestIndex]}. {best.text}</b></p>
-    <p>{question.explanation}</p>
+    <p><b>{question.category==='tkp'?'Pilihan dengan bobot tertinggi':'Kunci jawaban'}: {question.format!=='digit'&&letters[bestIndex]+'. '}{best.text}</b></p>
+    {best.image&&<QuestionFigure figure={best.image} className="option-figure"/>}
+    <p className="explanation-text">{question.explanation}</p>
     {question.category==='tkp'&&<div className="weight-explanations">{question.options.map((o,i)=><div key={o.id}><b>{letters[i]} · {o.points}/5</b><span>{o.reason}</span></div>)}</div>}
     {question.source&&<a href={question.source} target="_blank" rel="noreferrer">Rujukan materi ↗</a>}
   </div>

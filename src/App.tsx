@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, ChevronRight, Clock3, GraduationCap, History, Home as HomeIcon, ListChecks, LockKeyhole, TriangleAlert } from 'lucide-react'
 import { categories, type Category, type Difficulty, type ExamConfig, type Session } from './types.ts'
-import { BANK_VERSION, info } from './data/catalog.ts'
+import { hotsExam, info } from './data/catalog.ts'
+import { psychotestModes } from './data/psychotest.ts'
 import { CategoryIcon, Empty, Logo } from './components.tsx'
 import { Dialog, ExamPage, HistoryPage, Home, Lesson, Materials, PracticeSetup, ResultPage, Tryouts } from './pages.tsx'
-import { createExam, createPractice, maximum, scoreQuestion, totalQuestions } from './lib/engine.ts'
+import { PsychotestSetup } from './Psychotest.tsx'
+import { createExam, createHotsPractice, createPractice, createPsychotest, maximum, scoreQuestion, totalQuestions } from './lib/engine.ts'
 import { clearState, EMPTY, loadState, saveState, type AppState } from './lib/storage.ts'
 const nav=[{path:'/',name:'Beranda',Icon:HomeIcon},{path:'/materi',name:'Materi',Icon:BookOpen},{path:'/tryout',name:'Tryout',Icon:ListChecks},{path:'/riwayat',name:'Riwayat',Icon:History}]
 function currentPath(){const raw=window.location.hash.slice(1);return raw.startsWith('/')?raw:'/'}
@@ -63,8 +65,11 @@ export default function App(){
   function markLearned(key:string){if(!stateRef.current.learned.includes(key))commit({...stateRef.current,learned:[...stateRef.current.learned,key]})}
   function erase(){const err=clearState();const fresh={...EMPTY,results:[],learned:[]};stateRef.current=fresh;setState(fresh);setStorageError(err)}
   const result=first==='hasil'?state.results.find(r=>r.session.id===parts[1]):undefined
+  const subtest=first==='materi'&&cat==='psiko'?psychotestModes.find(mode=>mode.subtest===parts[2])?.subtest:undefined
+  const chosenHots=chosenExam?.id===hotsExam.id
   let page
   if(!first)page=<Home state={state}/>
+  else if(subtest)page=<PsychotestSetup subtest={subtest} active={state.active} onStart={mode=>{try{start(createPsychotest(mode))}catch(e){errorMessage(e)}}}/>
   else if(first==='materi'&&cat&&parts[2])page=<Lesson key={path} category={cat} topicId={parts[2]} state={state} onLearn={()=>markLearned(cat+'/'+parts[2])}/>
   else if(first==='materi')page=<Materials state={state} category={cat}/>
   else if(first==='latihan'&&cat)page=<PracticeSetup key={path} category={cat} initialTopic={parts[2]} mistakeIds={mistakeIds} onStart={(topic,diff,count,minutes,review)=>startPractice(cat,topic,diff,count,minutes,review)}/>
@@ -84,7 +89,23 @@ export default function App(){
       <footer className="footer"><span>© {new Date().getFullYear()} NalarCPNS · <strong className="footer-credit">by muhirsyad</strong></span><span>Platform latihan independen · Bukan situs resmi BKN</span></footer></div>
     </main>
     <Navigation path={path} mobile/>
-    {chosenExam&&<Dialog title={chosenExam.name} onClose={()=>setChosenExam(null)}><p>{chosenExam.description}</p><div className="modal-stats"><div><ListChecks size={21}/><strong>{totalQuestions(chosenExam)} soal</strong></div><div><Clock3 size={21}/><strong>{chosenExam.minutes} menit</strong></div></div><h3>Petunjuk pengerjaan</h3><ul className="instructions"><li>Waktu berjalan sejak Anda menekan mulai, termasuk saat berpindah halaman.</li><li>Anda dapat menandai ragu-ragu dan mengubah jawaban selama waktu tersedia.</li><li>Jawaban kosong bernilai 0. Kunci dan pembahasan tersedia setelah selesai.</li>{chosenExam.official&&<li>Penilaian mengikuti acuan kebutuhan umum TA 2026; tidak menentukan kelulusan resmi.</li>}</ul><div className="modal-actions"><button className="button secondary" onClick={()=>setChosenExam(null)}>Batal</button><button className="button primary" onClick={()=>startExam(chosenExam)}>Mulai tryout <ChevronRight size={18}/></button></div></Dialog>}
+    {chosenExam&&<Dialog title={chosenExam.name} onClose={()=>setChosenExam(null)}>
+      <p>{chosenExam.description}</p>
+      <div className="modal-stats"><div><ListChecks size={21}/><strong>{totalQuestions(chosenExam)} soal</strong></div><div><Clock3 size={21}/><strong>{chosenExam.minutes} menit tryout</strong></div></div>
+      <h3>Petunjuk pengerjaan</h3>
+      <ul className="instructions">
+        <li>Waktu tryout berjalan sejak Anda menekan mulai, termasuk saat berpindah halaman.</li>
+        <li>Selama tryout, Anda dapat menandai ragu-ragu dan mengubah jawaban selama waktu tersedia.</li>
+        <li>Jawaban kosong bernilai 0. Kunci dan pembahasan tryout tersedia setelah selesai.</li>
+        {chosenHots&&<li>Mode latihan berjalan tanpa timer dan menampilkan pembahasan setelah setiap jawaban.</li>}
+        {chosenExam.official&&<li>Penilaian mengikuti acuan kebutuhan umum TA 2026; tidak menentukan kelulusan resmi.</li>}
+      </ul>
+      <div className="modal-actions">
+        <button className="button secondary" onClick={()=>setChosenExam(null)}>Batal</button>
+        {chosenHots&&<button className="button secondary" onClick={()=>start(createHotsPractice())}>Mulai latihan</button>}
+        <button className="button primary" onClick={()=>startExam(chosenExam)}>Mulai tryout <ChevronRight size={18}/></button>
+      </div>
+    </Dialog>}
     {pending&&<Dialog title="Ganti sesi aktif?" onClose={()=>setPending(null)}><p>Sesi sebelumnya belum selesai. Memulai sesi baru akan membuang jawaban yang belum dikumpulkan pada sesi tersebut.</p><div className="modal-actions"><button className="button secondary" onClick={()=>setPending(null)}>Batal</button><button className="button primary" onClick={()=>activate(pending)}>Mulai sesi baru</button></div></Dialog>}
   </div>
 }

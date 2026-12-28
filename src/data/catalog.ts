@@ -9,13 +9,18 @@ export const info: Record<Category, CategoryInfo> = {
   twk: { name: 'TWK', fullName: 'Tes Wawasan Kebangsaan', description: 'Pahami Pancasila, konstitusi, integritas dan kehidupan berbangsa.', icon: 'flag', tone: 'blue' },
   tiu: { name: 'TIU', fullName: 'Tes Intelegensia Umum', description: 'Asah penalaran verbal, numerik, logika dan pola figural.', icon: 'brain', tone: 'violet' },
   tkp: { name: 'TKP', fullName: 'Tes Karakteristik Pribadi', description: 'Latih pengambilan keputusan dan sikap profesional dalam situasi nyata.', icon: 'users', tone: 'teal' },
-  psiko: { name: 'Psikotes', fullName: 'Latihan kemampuan umum', description: 'Tingkatkan ketelitian, kecepatan dan kemampuan mengenali pola.', icon: 'puzzle', tone: 'amber' },
+  psiko: { name: 'Psikotes', fullName: 'Latihan kemampuan umum', description: 'Latih kemampuan kognitif, pilihan sikap kerja, dan ketelitian.', icon: 'puzzle', tone: 'amber' },
+}
+export const hotsExam: ExamConfig = {
+  id: 'hots-02', name: 'SKD HOTS 02', description: 'Paket 100 soal Bank Soal 2 dengan pembahasan dan bobot TKP dari PDF.',
+  minutes: 100, quotas: { twk: 35, tiu: 30, tkp: 35, psiko: 0 },
 }
 export const exams: ExamConfig[] = [
   { id: 'mini', name: 'Mini SKD', description: 'Latihan seimbang untuk mengukur ketiga kompetensi dasar.', minutes: 60, quotas: { twk: 20, tiu: 20, tkp: 20, psiko: 0 } },
   { id: 'combined', name: 'Mini gabungan', description: 'Satu paket latihan SKD dan kemampuan psikotes tambahan.', minutes: 80, quotas: { twk: 20, tiu: 20, tkp: 20, psiko: 20 } },
   { id: 'full', name: 'Simulasi SKD penuh', description: 'Komposisi dan penilaian mengikuti acuan SKD TA 2026 kebutuhan umum.', minutes: 100, quotas: { twk: 30, tiu: 35, tkp: 45, psiko: 0 }, official: true },
   { id: 'psycho', name: 'Psikotes khusus', description: 'Fokus pada ketelitian, pola dan penalaran umum.', minutes: 20, quotas: { twk: 0, tiu: 0, tkp: 0, psiko: 20 } },
+  hotsExam,
 ]
 const t = (id: string, title: string, summary: string, concepts: [string, string][], tips: string[], source?: string): Topic => ({
   id, title, summary, sections: concepts.map(([title, body]) => ({title,body})), tips, source

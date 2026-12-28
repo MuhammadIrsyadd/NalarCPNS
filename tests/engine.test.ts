@@ -1,8 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { questions } from '../src/data/questions.ts'
-import { exams,topics } from '../src/data/catalog.ts'
-import { createExam, createPractice, maximum, remainingSeconds, scoreQuestion, summarize, totalQuestions } from '../src/lib/engine.ts'
+import { exams,hotsExam,topics } from '../src/data/catalog.ts'
+import { hotsQuestions } from '../src/data/hots-02.ts'
+import { psychotestModes, psychotestQuestions, kraepelinColumnLength } from '../src/data/psychotest.ts'
+import { createExam, createHotsPractice, createPractice, createPsychotest, maximum, remainingSeconds, scoreQuestion, summarize, totalQuestions } from '../src/lib/engine.ts'
 import { categories } from '../src/types.ts'
 test('bank has 130 unique validated questions and all topics',()=>{
   const expected={twk:30,tiu:35,tkp:45,psiko:20}
@@ -65,4 +67,73 @@ test('practice can be scoped and rejects insufficient questions',()=>{
   assert.ok(s.questions.every(q=>q.topic==='bahasa'))
   assert.equal(s.deadline,null)
   assert.throws(()=>createPractice('twk','bahasa','all',30))
+})
+
+test('psychotest sessions have their own quota, deadline, and scoring',()=>{
+  for(const mode of psychotestModes){
+    const session=createPsychotest(mode,1000)
+    const {questions,answers}=session
+    assert.equal(questions.length,mode.count)
+    assert.equal(new Set(questions.map(q=>q.id)).size,mode.count)
+    assert.equal(session.deadline,1000+mode.minutes*60000)
+    assert.ok(questions.every(q=>q.category==='psiko'))
+    if(mode.id==='sikap-kerja'){
+      assert.equal(new Set(questions.map(q=>q.options.map(o=>o.text).sort().join('|'))).size,225)
+      assert.ok(questions.every(q=>q.options.length===2&&q.options.every(o=>o.points===0)))
+      answers[questions[0].id]=questions[0].options[1].id
+      const stats=summarize(session)
+      assert.equal(stats.answered,1)
+      assert.equal(stats.psiko?.max,0)
+      assert.equal(stats.psiko?.perfect,0)
+      assert.deepEqual(stats.topics,[])
+    }else{
+      for(const question of questions){
+        const correct=question.options.filter(option=>option.points===1)
+        assert.equal(correct.length,1,question.prompt)
+        assert.equal(new Set(question.options.map(option=>option.text)).size,question.options.length)
+        answers[question.id]=correct[0].id
+      }
+      const stats=summarize(session)
+      assert.equal(stats.skdScore,0)
+      assert.equal(stats.psiko?.score,mode.count)
+    }
+  }
+})
+
+test('running sums carry the units digit, while Kraepelin uses adjacent printed digits',()=>{
+  const chain=psychotestModes.find(mode=>mode.id==='hitung-berantai')!
+  const chainQuestions=psychotestQuestions(chain,()=>0.8)
+  const correctDigit=(question:typeof chainQuestions[number])=>question.options.find(option=>option.points===1)?.text
+  assert.deepEqual(chainQuestions.slice(0,5).map(correctDigit),['6','4','2','0','8'])
+  assert.equal(correctDigit(chainQuestions[5]),'6')
+
+  const kraepelin=psychotestModes.find(mode=>mode.id==='kraepelin')!
+  let index=0
+  const column=psychotestQuestions(kraepelin,()=>[0.8,0.7,0.6,0.5,0.4,0.3][index++%6]).slice(0,kraepelinColumnLength)
+  assert.deepEqual(column.map(question=>question.columnPair),[[8,7],[7,6],[6,5],[5,4],[4,3]])
+  assert.deepEqual(column.map(correctDigit),['5','3','1','9','7'])
+})
+
+test('HOTS keeps the PDF question and option order in both modes and applies its weighted key',()=>{
+  const practice=createHotsPractice(1000), exam=createExam(hotsExam,1000)
+  assert.equal(practice.questions.length,100)
+  assert.equal(practice.mode,'practice')
+  assert.equal(practice.deadline,null)
+  assert.equal(exam.deadline,1000+100*60000)
+  assert.deepEqual(practice.questions,exam.questions)
+  assert.deepEqual(summarize(exam).byCategory.map(item=>[item.category,item.count]),[['twk',35],['tiu',30],['tkp',35]])
+  assert.equal(summarize(exam).officialPassed,null)
+
+  const questions=exam.questions
+  const key=(index:number)=>questions[index-1].options.find(option=>option.points===5)?.id
+  for(let index=0;index<100;index++){
+    assert.equal(questions[index].id,'hots-02-'+String(index+1).padStart(3,'0'))
+    assert.equal(questions[index].options.map(option=>option.id).join(''),'abcde')
+  }
+  assert.deepEqual([30,31,47,57,63,64,65].map(key),['c','b','d','b','c','a','d'])
+  assert.match(questions[56].prompt,/25\/48/)
+  assert.deepEqual(questions.slice(62,65).map(question=>question.options.filter(option=>option.image).length),[5,5,5])
+  assert.deepEqual(questions[65].options.map(option=>option.points),[3,5,1,2,4])
+  assert.deepEqual(questions[99].options.map(option=>option.points),[1,5,2,4,3])
+  assert.ok(hotsQuestions.slice(65).every(question=>question.options.map(option=>option.points).sort().join('')==='12345'))
 })

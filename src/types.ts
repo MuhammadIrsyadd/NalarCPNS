@@ -1,10 +1,14 @@
 export const categories = ['twk', 'tiu', 'tkp', 'psiko'] as const
 export type Category = typeof categories[number]
 export type Difficulty = 'dasar' | 'sedang' | 'sulit'
-export type Option = { id: string; text: string; points: number; reason?: string }
+export type QuestionImage = { path: string; alt: string }
+export type Option = { id: string; text: string; points: number; reason?: string; image?: QuestionImage }
 export type Question = {
   id: string; category: Category; topic: string; difficulty: Difficulty
   prompt: string; options: Option[]; explanation: string; tip?: string; source?: string; version: number
+  format?: 'preference' | 'digit'
+  columnPair?: [number, number]
+  image?: QuestionImage
 }
 export type Topic = { id: string; title: string; summary: string; sections: { title: string; body: string }[]; tips: string[]; source?: string }
 export type CategoryInfo = { name: string; fullName: string; description: string; icon: string; tone: string }

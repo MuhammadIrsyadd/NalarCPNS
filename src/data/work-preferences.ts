@@ -1,0 +1,111 @@
+// Pernyataan orisinal untuk latihan memilih di antara dua preferensi kerja.
+const statements = [
+  'Saya menuliskan urutan kerja sebelum mulai mengerjakan tugas.',
+  'Saya membagi tenggat panjang menjadi beberapa target kecil.',
+  'Saya menyimpan keputusan rapat di satu tempat yang mudah ditemukan.',
+  'Saya menyiapkan daftar periksa untuk tugas yang berulang.',
+  'Saya mengatur berkas agar orang lain dapat menemukannya dengan mudah.',
+  'Saya menyisihkan waktu untuk meninjau ulang jadwal mingguan.',
+  'Saya menyusun agenda singkat sebelum memulai pembahasan.',
+  'Saya menyiapkan bahan kerja sebelum jadwal pertemuan.',
+  'Saya mencatat perubahan ruang lingkup sejak awal.',
+
+  'Saya menikmati tugas yang memberi ruang untuk mencoba pendekatan baru.',
+  'Saya mencoba alat baru pada pekerjaan kecil terlebih dahulu.',
+  'Saya mencari contoh dari bidang lain ketika cara lama menemui hambatan.',
+  'Saya senang mengusulkan beberapa pilihan untuk satu masalah.',
+  'Saya mencari cara untuk menyederhanakan pekerjaan rutin.',
+  'Saya tertarik menguji gagasan yang belum pernah dicoba tim.',
+  'Saya lebih bersemangat jika tugas memberi kesempatan bereksperimen.',
+  'Saya mencoba membuat prototipe sederhana untuk menjelaskan gagasan.',
+  'Saya mempertimbangkan cara berbeda untuk mencapai hasil yang sama.',
+
+  'Saya menyukai kesempatan menuntaskan satu tugas secara mandiri.',
+  'Saya membentuk pendapat sendiri sebelum mengikuti diskusi.',
+  'Saya nyaman memilih metode kerja sendiri untuk tujuan yang jelas.',
+  'Saya membuat rancangan awal sebelum meminta masukan.',
+  'Saya menyediakan waktu kerja sendiri untuk bagian yang memerlukan fokus.',
+  'Saya menikmati kesempatan mengatur urutan tugas harian sendiri.',
+  'Saya mencoba memahami masalah secara mandiri sebelum membahasnya.',
+  'Saya senang bertanggung jawab langsung atas satu bagian pekerjaan.',
+  'Saya lebih mudah berkonsentrasi saat dapat bekerja sendiri sementara.',
+
+  'Saya menikmati pekerjaan yang melibatkan beberapa anggota tim.',
+  'Saya mendiskusikan pilihan dengan rekan sebelum menetapkan pendekatan.',
+  'Saya mengajak rekan untuk berbagi cara mereka memahami sebuah masalah.',
+  'Saya menyukai kegiatan yang mempertemukan tim dari bagian berbeda.',
+  'Saya menghubungi rekan ketika pekerjaan kami saling bergantung.',
+  'Saya kerap mengajak rekan meninjau rancangan bersama.',
+  'Saya bersemangat saat satu tugas memberi ruang untuk berbagi peran.',
+  'Saya menyempatkan waktu untuk mengetahui kemajuan kerja tim.',
+  'Saya merasa terbantu saat gagasan dapat dikembangkan bersama.',
+
+  'Saya memeriksa angka sumber sebelum memakai ringkasan data.',
+  'Saya membaca ulang pesan penting sebelum mengirimnya.',
+  'Saya mencocokkan hasil akhir dengan ketentuan awal.',
+  'Saya meninjau bagian yang paling rentan keliru terlebih dahulu.',
+  'Saya menikmati pekerjaan yang meminta perhatian pada detail kecil.',
+  'Saya memeriksa contoh sebelum menggunakan format baru.',
+  'Saya menguji satu kasus pinggir sebelum menyerahkan pekerjaan.',
+  'Saya mencatat asumsi yang perlu diperiksa kembali.',
+  'Saya meluangkan waktu memeriksa rujukan yang muncul dalam laporan.',
+
+  'Saya bersedia memulai diskusi ketika pembahasan belum bergerak.',
+  'Saya menawarkan diri untuk menyampaikan hasil kerja tim.',
+  'Saya mengajukan usulan pembagian tugas saat tim memerlukannya.',
+  'Saya mengajak tim merumuskan keputusan ketika pilihannya sudah jelas.',
+  'Saya menikmati kesempatan memandu pertemuan singkat.',
+  'Saya bersedia berkoordinasi dengan pihak lain untuk membuka hambatan.',
+  'Saya mengusulkan langkah berikutnya ketika pembahasan mulai melebar.',
+  'Saya mengambil giliran menjelaskan keputusan tim kepada rekan baru.',
+  'Saya tertarik mengatur kerja bersama ketika beberapa tugas beririsan.',
+
+  'Saya menyesuaikan urutan kerja saat kebutuhan berubah.',
+  'Saya nyaman mulai dengan informasi awal yang masih bisa berkembang.',
+  'Saya mengubah rencana ketika muncul informasi yang lebih relevan.',
+  'Saya bisa berpindah peran ketika tim perlu bantuan di bagian lain.',
+  'Saya menyisakan ruang di jadwal untuk tugas yang mendadak.',
+  'Saya menikmati pekerjaan yang jenis kegiatannya berganti sepanjang hari.',
+  'Saya mengevaluasi ulang pendekatan jika waktu yang tersedia berkurang.',
+  'Saya mudah kembali bekerja setelah perlu menangani tanggapan mendadak.',
+  'Saya memakai cara penyampaian yang sesuai dengan lawan bicara.',
+
+  'Saya suka menjelaskan proses kerja ketika rekan menanyakannya.',
+  'Saya memperhatikan ketika rekan perlu bantuan untuk memulai tugas.',
+  'Saya senang berbagi catatan yang dapat mempermudah kerja orang lain.',
+  'Saya menawarkan umpan balik ketika rekan meminta pandangan kedua.',
+  'Saya mengajak rekan baru mengenal kebiasaan kerja tim.',
+  'Saya menanyakan kebutuhan rekan sebelum menawarkan bantuan.',
+  'Saya menjelaskan istilah yang mungkin belum dikenal peserta baru.',
+  'Saya membantu rekan menyusun pilihan ketika mereka menghadapi hambatan.',
+  'Saya senang menyiapkan contoh yang dapat dipakai ulang oleh tim.',
+
+  'Saya mencatat kemajuan pekerjaan terhadap target yang disepakati.',
+  'Saya menyukai tugas dengan ukuran keberhasilan yang jelas.',
+  'Saya mencari alasan ketika capaian berbeda dari rencana.',
+  'Saya menetapkan hasil yang ingin saya capai sebelum memulai sesi kerja.',
+  'Saya menikmati momen ketika suatu target dapat diselesaikan.',
+  'Saya menilai kemajuan dari hasil yang sudah dapat digunakan.',
+  'Saya mencari langkah yang paling mendekatkan tim ke target.',
+  'Saya memilih indikator sederhana untuk memantau hasil kerja.',
+  'Saya mencatat hasil pekerjaan setelah sebuah tahap selesai.',
+
+  'Saya meminta penjelasan tambahan ketika instruksi terasa belum lengkap.',
+  'Saya mempelajari contoh yang berhasil sebelum mencoba tugas serupa.',
+  'Saya meminta masukan setelah menuntaskan bagian penting pekerjaan.',
+  'Saya suka mencari tahu mengapa suatu cara berhasil.',
+  'Saya membuat catatan dari kesalahan agar mudah diingat.',
+  'Saya memanfaatkan waktu luang untuk berlatih keterampilan baru.',
+  'Saya meninjau cara kerja sendiri setelah menerima masukan.',
+  'Saya mengajukan pertanyaan untuk memahami alasan sebuah keputusan.',
+  'Saya memilih tugas yang memberi kesempatan mengembangkan keterampilan.',
+]
+
+// Lima putaran pemasangan. Setiap pernyataan muncul lima kali dengan pasangan berbeda.
+const half = statements.length / 2
+export const workPreferencePairs = Array.from({length: 5}, (_, round) =>
+  statements.slice(0, half).map((first, index) => {
+    const second = statements[half + (index + round * 11) % half]
+    return [first, second]
+  })
+).flat()

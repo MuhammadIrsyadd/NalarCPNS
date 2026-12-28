@@ -1,10 +1,10 @@
 import type { Category, Difficulty, Question } from '../types.ts'
 import { EYD_SOURCE, UUD_SOURCE } from './catalog.ts'
 
-type Row = [topic: string, difficulty: Difficulty, prompt: string, answer: string, wrong: [string,string,string,string], explanation: string]
-function objective(category: Category, rows: Row[]): Question[] {
+export type ObjectiveRow = [topic: string, difficulty: Difficulty, prompt: string, answer: string, wrong: [string,string,string,string], explanation: string]
+export function objective(category: Category, rows: ObjectiveRow[], prefix: string = category): Question[] {
   return rows.map(([topic,difficulty,prompt,answer,wrong,explanation], n) => {
-    const id = category + '-' + String(n+1).padStart(3,'0')
+    const id = prefix + '-' + String(n+1).padStart(3,'0')
     const options = [answer,...wrong].map((text,i)=>({id:id+'-o'+i,text,points:i===0?(category==='psiko'?1:5):0}))
     const shift = (n*3+2)%5
     return {id,category,topic,difficulty,prompt,options:[...options.slice(shift),...options.slice(0,shift)],explanation,version:1,
@@ -12,7 +12,7 @@ function objective(category: Category, rows: Row[]): Question[] {
   })
 }
 
-const twk: Row[] = [
+const twk: ObjectiveRow[] = [
   ['nasionalisme','dasar','Kegiatan kampung melibatkan warga yang memiliki adat berbeda. Sikap yang paling mencerminkan nasionalisme adalah ...','Bekerja sama sambil menghargai cara hidup masing-masing',['Mewajibkan semua warga mengikuti adat mayoritas','Membatasi kegiatan untuk satu kelompok','Menghindari kegiatan karena perbedaan','Menyatukan warga dengan menghapus semua identitas lokal'],'Persatuan Indonesia dibangun melalui kerja sama lintas perbedaan. Kesatuan tidak mengharuskan keseragaman.'],
   ['nasionalisme','sedang','Di media sosial, seorang teman merendahkan produk daerah lain karena menganggap daerahnya paling unggul. Respons yang tepat adalah ...','Mengajak menghargai kontribusi semua daerah secara objektif',['Membalas dengan merendahkan daerah teman','Menyebarkan unggahan agar ramai','Meminta semua orang membeli produk daerah sendiri','Menghindari seluruh produk daerah tersebut'],'Kebanggaan pada daerah seharusnya memperkaya identitas nasional, bukan menjadi dasar merendahkan daerah lain.'],
   ['nasionalisme','sedang','Lembaga pemuda menyusun program lintas provinsi. Nilai persatuan paling kuat tercermin apabila ...','Tujuan bersama dirumuskan dengan partisipasi yang setara',['Seluruh program ditentukan provinsi terbesar','Setiap kelompok hanya mengurus anggotanya','Tradisi daerah dilarang dalam acara','Perbedaan pendapat dianggap tidak loyal'],'Partisipasi setara membuat kelompok berbeda memiliki tujuan bersama dan rasa kepemilikan.'],
@@ -45,7 +45,7 @@ const twk: Row[] = [
   ['bahasa','sedang','Manakah kalimat yang menggunakan hubungan sebab-akibat secara tepat?','Jalan tergenang karena hujan deras berlangsung semalam.',['Jalan tergenang namun hujan deras menjadi sebabnya.','Jalan tergenang selain itu karena sebab.','Karena jalan tergenang menyebabkan hujan turun.','Jalan tergenang meskipun sehingga hujan turun.'],'Karena menghubungkan akibat (jalan tergenang) dengan sebab (hujan deras).'],
 ]
 
-const tiu: Row[] = [
+const tiu: ObjectiveRow[] = [
   ['verbal','dasar','Dokter : stetoskop = fotografer : ...','Kamera',['Lukisan','Bingkai','Buku','Kertas'],'Relasinya profesi dan alat utama yang digunakan.'],
   ['verbal','dasar','Biji : pohon = telur : ...','Burung',['Sarang','Bulu','Sayap','Pakan'],'Biji dapat tumbuh menjadi pohon; telur burung dapat berkembang menjadi burung.'],
   ['verbal','sedang','Semua arsip digital memiliki kode. Semua dokumen A adalah arsip digital. Kesimpulan yang pasti adalah ...','Semua dokumen A memiliki kode.',['Semua dokumen berkode adalah dokumen A.','Tidak ada dokumen A yang berkode.','Sebagian arsip digital bukan dokumen.','Semua kode adalah arsip digital.'],'A merupakan bagian dari arsip digital, dan arsip digital berada dalam himpunan objek berkode.'],
@@ -239,7 +239,7 @@ function weighted(rows:Situation[]): Question[] {
   })
 }
 
-const psiko: Row[] = [
+const psiko: ObjectiveRow[] = [
   ['pola','dasar','Lengkapi deret 4, 8, 12, 16, ...','20',['18','21','22','24'],'Pola bertambah 4 setiap langkah.'],
   ['pola','sedang','A, C, F, J, O, ...','U',['S','T','V','W'],'Posisi huruf bertambah 2, 3, 4, 5, lalu 6. O + 6 = U.'],
   ['pola','sedang','Pola: ◇ ● □ ◇ ● □ ◇ ?','●',['□','◇','○','▲'],'Siklus tiga simbol berulang: wajik, lingkaran isi, persegi kosong.'],
