@@ -3,8 +3,9 @@ import { BookOpen, ChevronRight, Clock3, GraduationCap, History, Home as HomeIco
 import { assessmentCategories, categories, type Category, type Difficulty, type ExamConfig, type Session } from './types.ts'
 import { info, sourceExams } from './data/catalog.ts'
 import { psychotestModes } from './data/psychotest.ts'
+import { skbFormations } from './data/skb-formations.ts'
 import { CategoryIcon, Empty, Logo } from './components.tsx'
-import { Dialog, ExamPage, HistoryPage, Home, Lesson, Materials, PracticeSetup, ResultPage, SkbPage, Tryouts } from './pages.tsx'
+import { Dialog, ExamPage, HistoryPage, Home, Lesson, Materials, PracticeSetup, ResultPage, SkbChoices, SkbPage, Tryouts } from './pages.tsx'
 import { PsychotestSetup } from './Psychotest.tsx'
 import { createExam, createSourcePractice, createPractice, createPsychotest, maximum, scoreQuestion, totalQuestions } from './lib/engine.ts'
 import { clearState, EMPTY, loadState, saveState, type AppState } from './lib/storage.ts'
@@ -78,13 +79,16 @@ export default function App(){
   const subtest=first==='materi'&&cat==='psiko'?psychotestModes.find(mode=>mode.subtest===parts[2])?.subtest:undefined
   const sourceExam=sourceExams.find(exam=>exam.id===chosenExam?.id)
   const skbPath=first==='skb'||first==='materi'&&cat==='skb'
-  const skbTopic=first==='skb'?parts[1]:parts[2]
+  const skbSection=first==='skb'?parts[1]:parts[2]
+  const skbFormation=skbFormations.find(formation=>formation.id===skbSection)
   const navigationPath=skbPath||first==='latihan'&&cat==='skb'||first==='ujian'&&state.active?.questions[0]?.category==='skb'?'/skb':path
   let page
   if(!first)page=<Home state={state}/>
-  else if(skbPath)page=skbTopic
-    ?<Lesson key={path} category="skb" topicId={skbTopic} state={state} onLearn={()=>markLearned('skb/'+skbTopic)}/>
-    :<SkbPage state={state} onSelect={setChosenExam}/>
+  else if(skbPath){
+    if(skbFormation)page=<SkbPage formation={skbFormation} state={state} onSelect={setChosenExam}/>
+    else if(skbSection)page=<Lesson key={path} category="skb" topicId={skbSection} state={state} onLearn={()=>markLearned('skb/'+skbSection)}/>
+    else page=<SkbChoices/>
+  }
   else if(subtest)page=<PsychotestSetup subtest={subtest} active={state.active} onStart={mode=>{try{start(createPsychotest(mode))}catch(e){errorMessage(e)}}}/>
   else if(first==='materi'&&cat&&parts[2])page=<Lesson key={path} category={cat} topicId={parts[2]} state={state} onLearn={()=>markLearned(cat+'/'+parts[2])}/>
   else if(first==='materi')page=<Materials state={state} category={cat}/>

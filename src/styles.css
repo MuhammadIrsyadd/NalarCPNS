@@ -57,3 +57,24 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,2.4vw,34px);font-weight:750;letter-s
 @media(max-width:650px){.psychotest-grid{grid-template-columns:1fr;gap:12px}.kraepelin-sheet{padding:16px}.kraepelin-columns{grid-template-columns:repeat(2,minmax(0,1fr))}.figural-options{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 .mobile-nav a{min-width:0;padding-inline:5px}
+
+.skb-weights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 10px 20px;
+  margin: 0;
+}
+.skb-weights div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.skb-weights dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--teal);
+}

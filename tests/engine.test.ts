@@ -5,7 +5,8 @@ import { exams,hotsExam,moduleAExam,moduleBExam,topics } from '../src/data/catal
 import { hotsQuestions } from '../src/data/hots-02.ts'
 import { moduleAQuestions,moduleBQuestions } from '../src/data/hots-modules.ts'
 import { skbExam,skbTopics } from '../src/data/skb.ts'
-import { skbExamples,skbTryoutQuestions } from '../src/data/skb-questions.ts'
+import { pengadaanExam,pengadaanTopics } from '../src/data/skb-pengadaan.ts'
+import { pengadaanExamples,pengadaanTryoutQuestions,skbExamples,skbTryoutQuestions } from '../src/data/skb-questions.ts'
 import { psychotestModes, psychotestQuestions, kraepelinColumnLength } from '../src/data/psychotest.ts'
 import { createExam, createPractice, createPsychotest, createSourcePractice, eligible, maximum, refreshPracticeCopy, remainingSeconds, scoreQuestion, summarize, totalQuestions } from '../src/lib/engine.ts'
 import { categories } from '../src/types.ts'
@@ -201,12 +202,16 @@ test('saved HOTS sessions use current wording without changing prior answers or 
   }
 })
 
-test('SKB uses 30 lesson examples and a distinct 100-question, 90-minute exam',()=>{
-  const all=[...skbExamples,...skbTryoutQuestions]
-  assert.equal(skbExamples.length,30)
-  assert.equal(skbTryoutQuestions.length,100)
-  assert.equal(new Set(all.map(q=>q.id)).size,130)
-  assert.equal(new Set(all.map(q=>q.prompt)).size,130)
+const skbPacks=[
+  {exam:skbExam,topics:skbTopics,examples:skbExamples,tryout:skbTryoutQuestions,distribution:[15,17,18,15,17,18]},
+  {exam:pengadaanExam,topics:pengadaanTopics,examples:pengadaanExamples,tryout:pengadaanTryoutQuestions,distribution:[27,23,31,19]},
+]
+
+test('SKB lesson and exam banks use unique prompts, stable IDs and valid answers',()=>{
+  const all=skbPacks.flatMap(pack=>[...pack.examples,...pack.tryout])
+  assert.equal(all.length,250)
+  assert.equal(new Set(all.map(q=>q.id)).size,all.length)
+  assert.equal(new Set(all.map(q=>q.prompt)).size,all.length)
   for(const q of all){
     assert.equal(q.category,'skb')
     assert.equal(q.options.length,5)
@@ -214,20 +219,28 @@ test('SKB uses 30 lesson examples and a distinct 100-question, 90-minute exam',(
     assert.equal(q.options.filter(option=>option.points===5).length,1)
     assert.ok(q.explanation.trim())
   }
-  const session=createExam(skbExam,1000)
-  assert.equal(session.deadline,1000+90*60000)
-  assert.deepEqual(new Set(session.questions.map(q=>q.id)),new Set(skbTryoutQuestions.map(q=>q.id)))
-  assert.deepEqual(skbTopics.map(topic=>topic.tryoutCount),[15,17,18,15,17,18])
-  for(const topic of skbTopics){
-    assert.equal(eligible('skb',topic.id).length,5)
-    assert.equal(session.questions.filter(q=>q.topic===topic.id).length,topic.tryoutCount)
-    const practice=createPractice('skb',topic.id,'all',5)
-    assert.deepEqual(new Set(practice.questions.map(q=>q.id)),new Set(eligible('skb',topic.id).map(q=>q.id)))
-  }
-  session.answers[session.questions[0].id]=session.questions[0].options.find(option=>option.points===5)!.id
-  const stats=summarize(session)
-  assert.equal(stats.skdMax,0)
-  assert.equal(stats.skb?.score,5)
-  assert.equal(stats.skb?.max,500)
-  assert.equal(stats.officialPassed,null)
 })
+
+for(const pack of skbPacks){
+  test(pack.exam.name+' has a distinct 100-question, 90-minute exam and five examples per topic',()=>{
+    assert.equal(pack.examples.length,pack.topics.length*5)
+    assert.equal(pack.tryout.length,100)
+    const session=createExam(pack.exam,1000)
+    assert.equal(session.deadline,1000+90*60000)
+    assert.deepEqual(new Set(session.questions.map(q=>q.id)),new Set(pack.tryout.map(q=>q.id)))
+    assert.deepEqual(pack.topics.map(topic=>topic.tryoutCount),pack.distribution)
+    for(const topic of pack.topics){
+      const examples=pack.examples.filter(q=>q.topic===topic.id)
+      assert.equal(eligible('skb',topic.id).length,5)
+      assert.equal(session.questions.filter(q=>q.topic===topic.id).length,topic.tryoutCount)
+      const practice=createPractice('skb',topic.id,'all',5)
+      assert.deepEqual(new Set(practice.questions.map(q=>q.id)),new Set(examples.map(q=>q.id)))
+    }
+    session.answers[session.questions[0].id]=session.questions[0].options.find(option=>option.points===5)!.id
+    const stats=summarize(session)
+    assert.equal(stats.skdMax,0)
+    assert.equal(stats.skb?.score,5)
+    assert.equal(stats.skb?.max,500)
+    assert.equal(stats.officialPassed,null)
+  })
+}

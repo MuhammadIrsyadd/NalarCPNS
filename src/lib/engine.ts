@@ -6,12 +6,18 @@ import { psychotestQuestions, type PsychotestMode } from '../data/psychotest.ts'
 import { hotsQuestions } from '../data/hots-02.ts'
 import { moduleAQuestions, moduleBQuestions } from '../data/hots-modules.ts'
 import { skbExam } from '../data/skb.ts'
-import { skbExamples, skbTryoutQuestions } from '../data/skb-questions.ts'
+import { pengadaanExam } from '../data/skb-pengadaan.ts'
+import { pengadaanExamples, pengadaanTryoutQuestions, skbExamples, skbTryoutQuestions } from '../data/skb-questions.ts'
 
 const sourceQuestions = new Map([
   [hotsExam.id, hotsQuestions],
   [moduleAExam.id, moduleAQuestions],
   [moduleBExam.id, moduleBQuestions],
+])
+const skbPracticeQuestions = [...skbExamples, ...pengadaanExamples]
+const skbExamQuestions = new Map([
+  [skbExam.id, skbTryoutQuestions],
+  [pengadaanExam.id, pengadaanTryoutQuestions],
 ])
 
 export function shuffle<T>(items: T[], random = Math.random): T[] {
@@ -25,7 +31,7 @@ export function totalQuestions(config:ExamConfig) {
   return assessmentCategories.reduce((sum,c)=>sum+(config.quotas[c]??0),0)
 }
 export function eligible(category: Category, topic = 'all', difficulty: Difficulty | 'all' = 'all') {
-  const pool=category==='skb'?skbExamples:questions
+  const pool=category==='skb'?skbPracticeQuestions:questions
   return pool.filter(q=>q.category===category && (topic==='all'||q.topic===topic) && (difficulty==='all'||q.difficulty===difficulty))
 }
 // Round-robin sampling across shuffled topics until the requested quota is met.
@@ -51,7 +57,7 @@ function startSession(config: ExamConfig, questions: Question[], mode: Session['
 }
 export function createExam(config:ExamConfig, now=Date.now()):Session {
   const chosen=sourceQuestions.get(config.id)??assessmentCategories.flatMap(c=>{
-    const pool=c==='skb'&&config.id===skbExam.id?skbTryoutQuestions:eligible(c)
+    const pool=c==='skb'?(skbExamQuestions.get(config.id)??skbPracticeQuestions):eligible(c)
     return sampleBalanced(pool,config.quotas[c]??0)
   })
   return startSession({...config,quotas:{...config.quotas}},chosen,'exam',now)

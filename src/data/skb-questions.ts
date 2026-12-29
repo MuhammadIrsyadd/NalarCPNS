@@ -1,5 +1,6 @@
 import type { Difficulty } from '../types.ts'
 import { objective } from './questions.ts'
+import { pengadaanBank } from './skb-pengadaan-questions.ts'
 
 type Item = [prompt: string, answer: string, alternatives: [string, string, string, string], explanation: string]
 type TopicQuestions = { examples: Item[], tryout: Item[] }
@@ -185,8 +186,8 @@ const bank = {
   'sistem-multimedia': systems,
 }
 
-function buildQuestions(pool: 'examples' | 'tryout') {
-  return Object.entries(bank).flatMap(([topic, items]) => {
+function buildQuestions(questionBank: Record<string, TopicQuestions>, pool: 'examples' | 'tryout') {
+  return Object.entries(questionBank).flatMap(([topic, items]) => {
     const rows = items[pool].map((item, index): [string, Difficulty, ...Item] => [
       topic, pool === 'examples' && index < 3 ? 'dasar' : 'sedang', ...item,
     ])
@@ -194,5 +195,7 @@ function buildQuestions(pool: 'examples' | 'tryout') {
   })
 }
 
-export const skbExamples = buildQuestions('examples')
-export const skbTryoutQuestions = buildQuestions('tryout')
+export const skbExamples = buildQuestions(bank, 'examples')
+export const skbTryoutQuestions = buildQuestions(bank, 'tryout')
+export const pengadaanExamples = buildQuestions(pengadaanBank, 'examples')
+export const pengadaanTryoutQuestions = buildQuestions(pengadaanBank, 'tryout')

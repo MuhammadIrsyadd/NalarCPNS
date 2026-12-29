@@ -1,6 +1,6 @@
 import type { ExamConfig, Topic } from '../types.ts'
 
-type SkbTopic = Topic & { tryoutCount: number }
+export type SkbTopic = Topic & { tryoutCount: number }
 
 export const skbTopics: SkbTopic[] = [
   {

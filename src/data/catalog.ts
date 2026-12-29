@@ -1,5 +1,5 @@
 import type { Category, CategoryInfo, ExamConfig, Topic } from '../types.ts'
-import { skbExam, skbTopics } from './skb.ts'
+import { skbFormations } from './skb-formations.ts'
 export const RULE_SOURCE = 'https://data-jdih.menpan.go.id/dokumen/2026kepmenpanrb674.pdf'
 export const UUD_SOURCE = 'https://jdih.dpr.go.id/index/uu1945'
 export const EYD_SOURCE = 'https://ejaan.kemendikdasmen.go.id/'
@@ -11,7 +11,7 @@ export const info: Record<Category, CategoryInfo> = {
   tiu: { name: 'TIU', fullName: 'Tes Intelegensia Umum', description: 'Asah penalaran verbal, numerik, logika dan pola figural.', icon: 'brain', tone: 'violet' },
   tkp: { name: 'TKP', fullName: 'Tes Karakteristik Pribadi', description: 'Latih pengambilan keputusan dan sikap profesional dalam situasi nyata.', icon: 'users', tone: 'teal' },
   psiko: { name: 'Psikotes', fullName: 'Latihan kemampuan umum', description: 'Latih kemampuan kognitif, pilihan sikap kerja, dan ketelitian.', icon: 'puzzle', tone: 'amber' },
-  skb: { name: 'SKB', fullName: 'Pranata Komputer Ahli Pertama', description: 'Pelajari kompetensi teknis Pranata Komputer Ahli Pertama.', icon: 'monitor', tone: 'violet' },
+  skb: { name: 'SKB', fullName: 'Seleksi Kompetensi Bidang', description: 'Pelajari kompetensi teknis sesuai formasi.', icon: 'monitor', tone: 'violet' },
 }
 export const hotsExam: ExamConfig = {
   id: 'hots-02', name: 'SKD HOTS 02', description: 'Kerjakan soal TWK, TIU, dan TKP dengan pembahasan dan rincian bobot jawaban.',
@@ -32,13 +32,13 @@ export const exams: ExamConfig[] = [
   { id: 'full', name: 'Simulasi SKD penuh', description: 'Komposisi dan penilaian mengikuti acuan SKD TA 2026 kebutuhan umum.', minutes: 100, quotas: { twk: 30, tiu: 35, tkp: 45, psiko: 0 }, official: true },
   { id: 'psycho', name: 'Psikotes khusus', description: 'Fokus pada ketelitian, pola dan penalaran umum.', minutes: 20, quotas: { twk: 0, tiu: 0, tkp: 0, psiko: 20 } },
   ...sourceExams,
-  skbExam,
+  ...skbFormations.map(formation => formation.exam),
 ]
 const t = (id: string, title: string, summary: string, concepts: [string, string][], tips: string[], source?: string): Topic => ({
   id, title, summary, sections: concepts.map(([title, body]) => ({title,body})), tips, source
 })
 export const topics: Record<Category, Topic[]> = {
-  skb: skbTopics,
+  skb: skbFormations.flatMap(formation => formation.topics),
   twk: [
     t('nasionalisme','Nasionalisme','Memahami persatuan dalam keberagaman dan kepentingan bersama.',[
       ['Makna nasionalisme','Nasionalisme adalah kesadaran menjadi bagian bangsa Indonesia dan komitmen memelihara persatuan. Cinta tanah air tidak berarti menganggap rendah bangsa atau kelompok lain. Kepentingan bersama dapat diwujudkan melalui partisipasi yang demokratis.'],
