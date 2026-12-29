@@ -1,10 +1,11 @@
-import { ArrowRight, BookOpen, Brain, Check, ChevronRight, Clock3, Flag, ListChecks, Puzzle, UsersRound, type LucideIcon } from 'lucide-react'
+import { ArrowRight, BookOpen, Brain, Check, ChevronRight, Clock3, Flag, ListChecks, Monitor, Puzzle, UsersRound, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { assessmentCategories } from './types.ts'
 import type { Category, ExamConfig, Question, QuestionImage } from './types.ts'
 import { info, sourceExams, topics } from './data/catalog.ts'
 import { psychotestModes } from './data/psychotest.ts'
 import { maximum, scoreQuestion, totalQuestions } from './lib/engine.ts'
-export const categoryIcons:Record<Category,LucideIcon>={twk:Flag,tiu:Brain,tkp:UsersRound,psiko:Puzzle}
+export const categoryIcons:Record<Category,LucideIcon>={twk:Flag,tiu:Brain,tkp:UsersRound,psiko:Puzzle,skb:Monitor}
 export const letters=['A','B','C','D','E']
 export function Logo({compact=false}:{compact?:boolean}){
   return <a className="brand" href="#/" aria-label="NalarCPNS, beranda"><img src={import.meta.env.BASE_URL+'branding/logo-nalarcpns.png'} alt="" />{!compact&&<span>Nalar<strong>CPNS</strong><small>Belajar. Latihan. Siap.</small></span>}</a>
@@ -89,7 +90,7 @@ export function ExamCard({config,onClick}:{config:ExamConfig;onClick:()=>void}){
     <div className="exam-card-top"><div className="exam-icon"><ListChecks size={23}/></div>{config.official&&<span className="tag teal">Acuan SKD 2026</span>}</div>
     <h3>{config.name}</h3><p>{config.description}</p>
     <div className="exam-meta"><span><ListChecks size={16}/>{totalQuestions(config)} soal</span><span><Clock3 size={16}/>{config.minutes} menit</span></div>
-    <div className="quota-list">{(Object.keys(config.quotas) as Category[]).map(c=>config.quotas[c]>0&&<span key={c}><CategoryTag category={c}/><b>{config.quotas[c]}</b></span>)}</div>
+    <div className="quota-list">{assessmentCategories.filter(c=>(config.quotas[c]??0)>0).map(c=><span key={c}><CategoryTag category={c}/><b>{config.quotas[c]}</b></span>)}</div>
     <button className="button primary full" onClick={onClick}>Pilih paket <ArrowRight size={17}/></button>
   </article>
 }

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BookOpen, ChevronRight, Clock3, GraduationCap, History, Home as HomeIcon, ListChecks, LockKeyhole, TriangleAlert } from 'lucide-react'
-import { categories, type Category, type Difficulty, type ExamConfig, type Session } from './types.ts'
+import { BookOpen, ChevronRight, Clock3, GraduationCap, History, Home as HomeIcon, ListChecks, LockKeyhole, Monitor, TriangleAlert } from 'lucide-react'
+import { assessmentCategories, categories, type Category, type Difficulty, type ExamConfig, type Session } from './types.ts'
 import { info, sourceExams } from './data/catalog.ts'
 import { psychotestModes } from './data/psychotest.ts'
 import { CategoryIcon, Empty, Logo } from './components.tsx'
-import { Dialog, ExamPage, HistoryPage, Home, Lesson, Materials, PracticeSetup, ResultPage, Tryouts } from './pages.tsx'
+import { Dialog, ExamPage, HistoryPage, Home, Lesson, Materials, PracticeSetup, ResultPage, SkbPage, Tryouts } from './pages.tsx'
 import { PsychotestSetup } from './Psychotest.tsx'
 import { createExam, createSourcePractice, createPractice, createPsychotest, maximum, scoreQuestion, totalQuestions } from './lib/engine.ts'
 import { clearState, EMPTY, loadState, saveState, type AppState } from './lib/storage.ts'
 const disclaimerKey='nalarcpns-disclaimer-seen'
-const nav=[{path:'/',name:'Beranda',Icon:HomeIcon},{path:'/materi',name:'Materi',Icon:BookOpen},{path:'/tryout',name:'Tryout',Icon:ListChecks},{path:'/riwayat',name:'Riwayat',Icon:History}]
+const nav=[{path:'/',name:'Beranda',Icon:HomeIcon},{path:'/materi',name:'Materi',Icon:BookOpen},{path:'/skb',name:'SKB',Icon:Monitor},{path:'/tryout',name:'Tryout',Icon:ListChecks},{path:'/riwayat',name:'Riwayat',Icon:History}]
 function currentPath(){const raw=window.location.hash.slice(1);return raw.startsWith('/')?raw:'/'}
 function go(path:string){window.location.hash='#'+path}
 function useRoute(){
@@ -17,7 +17,7 @@ function useRoute(){
   useEffect(()=>{const onHash=()=>{setPath(currentPath());window.scrollTo({top:0,behavior:'instant'})};window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash)},[])
   return path
 }
-function isCategory(c:string):c is Category{return (categories as readonly string[]).includes(c)}
+function isCategory(c:string):c is Category{return (assessmentCategories as readonly string[]).includes(c)}
 function Navigation({path,mobile=false}:{path:string;mobile?:boolean}){
   return <nav className={mobile?'mobile-nav':'nav-list'} aria-label="Navigasi utama">{nav.map(({path:link,name,Icon})=>{const active=link==='/'?path==='/':path.startsWith(link)||link==='/tryout'&&path==='/ujian'||link==='/materi'&&path.startsWith('/latihan')||link==='/riwayat'&&path.startsWith('/hasil');return <a href={'#'+link} key={link} className={active?'active':''} aria-current={active?'page':undefined}><Icon size={21} strokeWidth={1.9}/><span>{name}</span>{!mobile&&active&&<span className="nav-active-marker"/>}</a>})}</nav>
 }
@@ -77,8 +77,14 @@ export default function App(){
   const result=first==='hasil'?state.results.find(r=>r.session.id===parts[1]):undefined
   const subtest=first==='materi'&&cat==='psiko'?psychotestModes.find(mode=>mode.subtest===parts[2])?.subtest:undefined
   const sourceExam=sourceExams.find(exam=>exam.id===chosenExam?.id)
+  const skbPath=first==='skb'||first==='materi'&&cat==='skb'
+  const skbTopic=first==='skb'?parts[1]:parts[2]
+  const navigationPath=skbPath||first==='latihan'&&cat==='skb'||first==='ujian'&&state.active?.questions[0]?.category==='skb'?'/skb':path
   let page
   if(!first)page=<Home state={state}/>
+  else if(skbPath)page=skbTopic
+    ?<Lesson key={path} category="skb" topicId={skbTopic} state={state} onLearn={()=>markLearned('skb/'+skbTopic)}/>
+    :<SkbPage state={state} onSelect={setChosenExam}/>
   else if(subtest)page=<PsychotestSetup subtest={subtest} active={state.active} onStart={mode=>{try{start(createPsychotest(mode))}catch(e){errorMessage(e)}}}/>
   else if(first==='materi'&&cat&&parts[2])page=<Lesson key={path} category={cat} topicId={parts[2]} state={state} onLearn={()=>markLearned(cat+'/'+parts[2])}/>
   else if(first==='materi')page=<Materials state={state} category={cat}/>
@@ -90,7 +96,7 @@ export default function App(){
   else page=<Empty title="Halaman tidak ditemukan" description="Kembali ke beranda untuk mulai belajar." action={<a className="button primary" href="#/">Ke beranda</a>}/>
   return <div className="app-shell">
     <a href="#main-content" className="skip-link" onClick={e=>{e.preventDefault();document.getElementById('main-content')?.focus()}}>Lewati ke konten</a>
-    <aside className="sidebar"><Logo/><div className="sidebar-body"><Navigation path={path}/><div className="sidebar-divider"/><div className="sidebar-label">Materi belajar</div><div className="sidebar-categories">{categories.map(c=><a key={c} href={'#/materi/'+c} className={cat===c&&first==='materi'?'active':''}><CategoryIcon category={c} small/><span>{info[c].name}</span><ChevronRight size={15}/></a>)}</div>
+    <aside className="sidebar"><Logo/><div className="sidebar-body"><Navigation path={navigationPath}/><div className="sidebar-divider"/><div className="sidebar-label">Materi belajar</div><div className="sidebar-categories">{categories.map(c=><a key={c} href={'#/materi/'+c} className={cat===c&&first==='materi'?'active':''}><CategoryIcon category={c} small/><span>{info[c].name}</span><ChevronRight size={15}/></a>)}</div>
       {state.active&&<a className="sidebar-resume" href="#/ujian"><Clock3 size={19}/><div><b>Lanjutkan sesi</b><span>{state.active.config.name}</span></div><ChevronRight size={15}/></a>}
       </div><div className="sidebar-foot"><LockKeyhole size={18}/><div><b>Latihan tanpa akun</b><span>Progres tersimpan di perangkatmu.</span></div></div></aside>
     <header className="mobile-header"><Logo/><span className="mobile-header-icon"><GraduationCap size={23}/></span></header>
@@ -98,7 +104,7 @@ export default function App(){
       <div className="main-inner">{storageError&&<div className="warning-notice" role="alert"><TriangleAlert size={19}/>{storageError}</div>}{notice&&<div className="warning-notice" role="status"><TriangleAlert size={19}/><span>{notice}</span><button onClick={()=>setNotice(null)} className="button secondary small">Tutup</button></div>}{page}
       <footer className="footer"><span>© {new Date().getFullYear()} NalarCPNS · <strong className="footer-credit">by muhirsyad</strong></span><span>Platform latihan independen · Bukan situs resmi BKN</span></footer></div>
     </main>
-    <Navigation path={path} mobile/>
+    <Navigation path={navigationPath} mobile/>
     {showDisclaimer&&<Dialog title="Pemberitahuan latihan" onClose={dismissDisclaimer}>
       <p>Soal dan pembahasan di NalarCPNS hanya untuk latihan dan referensi belajar. Untuk ketentuan seleksi CPNS, gunakan pengumuman resmi dari instansi penyelenggara.</p>
       <div className="modal-actions"><button className="button primary" onClick={dismissDisclaimer}>Saya mengerti</button></div>

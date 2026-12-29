@@ -4,8 +4,10 @@ import { questions } from '../src/data/questions.ts'
 import { exams,hotsExam,moduleAExam,moduleBExam,topics } from '../src/data/catalog.ts'
 import { hotsQuestions } from '../src/data/hots-02.ts'
 import { moduleAQuestions,moduleBQuestions } from '../src/data/hots-modules.ts'
+import { skbExam,skbTopics } from '../src/data/skb.ts'
+import { skbExamples,skbTryoutQuestions } from '../src/data/skb-questions.ts'
 import { psychotestModes, psychotestQuestions, kraepelinColumnLength } from '../src/data/psychotest.ts'
-import { createExam, createPractice, createPsychotest, createSourcePractice, maximum, refreshPracticeCopy, remainingSeconds, scoreQuestion, summarize, totalQuestions } from '../src/lib/engine.ts'
+import { createExam, createPractice, createPsychotest, createSourcePractice, eligible, maximum, refreshPracticeCopy, remainingSeconds, scoreQuestion, summarize, totalQuestions } from '../src/lib/engine.ts'
 import { categories } from '../src/types.ts'
 test('bank has 130 unique validated questions and all topics',()=>{
   const expected={twk:30,tiu:35,tkp:45,psiko:20}
@@ -197,4 +199,35 @@ test('saved HOTS sessions use current wording without changing prior answers or 
   for(const question of [...hotsQuestions,...moduleAQuestions,...moduleBQuestions]){
     assert.doesNotMatch([question.prompt,question.explanation,...question.options.map(option=>option.text)].join(' '),/\bPDF\b/i)
   }
+})
+
+test('SKB uses 30 lesson examples and a distinct 100-question, 90-minute exam',()=>{
+  const all=[...skbExamples,...skbTryoutQuestions]
+  assert.equal(skbExamples.length,30)
+  assert.equal(skbTryoutQuestions.length,100)
+  assert.equal(new Set(all.map(q=>q.id)).size,130)
+  assert.equal(new Set(all.map(q=>q.prompt)).size,130)
+  for(const q of all){
+    assert.equal(q.category,'skb')
+    assert.equal(q.options.length,5)
+    assert.equal(new Set(q.options.map(option=>option.text)).size,5)
+    assert.equal(q.options.filter(option=>option.points===5).length,1)
+    assert.ok(q.explanation.trim())
+  }
+  const session=createExam(skbExam,1000)
+  assert.equal(session.deadline,1000+90*60000)
+  assert.deepEqual(new Set(session.questions.map(q=>q.id)),new Set(skbTryoutQuestions.map(q=>q.id)))
+  assert.deepEqual(skbTopics.map(topic=>topic.tryoutCount),[15,17,18,15,17,18])
+  for(const topic of skbTopics){
+    assert.equal(eligible('skb',topic.id).length,5)
+    assert.equal(session.questions.filter(q=>q.topic===topic.id).length,topic.tryoutCount)
+    const practice=createPractice('skb',topic.id,'all',5)
+    assert.deepEqual(new Set(practice.questions.map(q=>q.id)),new Set(eligible('skb',topic.id).map(q=>q.id)))
+  }
+  session.answers[session.questions[0].id]=session.questions[0].options.find(option=>option.points===5)!.id
+  const stats=summarize(session)
+  assert.equal(stats.skdMax,0)
+  assert.equal(stats.skb?.score,5)
+  assert.equal(stats.skb?.max,500)
+  assert.equal(stats.officialPassed,null)
 })

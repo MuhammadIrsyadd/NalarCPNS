@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, Bookmark, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleHelp, Clock3, GraduationCap, History, Layers3, ListChecks, LockKeyhole, Play, RotateCcw, ShieldCheck, Sparkles, Target, Trash2, Trophy, X } from 'lucide-react'
-import { categories, type Category, type Difficulty, type ExamConfig, type Result, type Session } from './types.ts'
+import { assessmentCategories, categories, type Category, type Difficulty, type ExamConfig, type Question, type Result, type Session } from './types.ts'
 import { exams, info, RULE_SOURCE, RULE_YEAR, sourceExams, topics } from './data/catalog.ts'
 import { questions } from './data/questions.ts'
 import { psychotestHref, psychotestModes } from './data/psychotest.ts'
+import { skbExam, skbTopics } from './data/skb.ts'
 import { KraepelinSheet, PsychotestCards } from './Psychotest.tsx'
 import { durationText, Breadcrumb, CategoryIcon, CategoryTag, Empty, ExamCard, Explanation, PageHeading, ProgressBar, QuestionView, timeText, topicName } from './components.tsx'
 import { eligible, elapsed, maximum, remainingSeconds, scoreQuestion, summarize, totalQuestions } from './lib/engine.ts'
@@ -11,7 +12,11 @@ import type { AppState } from './lib/storage.ts'
 import type { ReactNode } from 'react'
 
 const fmtDate=(n:number)=>new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(n)
-const topicTotal=categories.reduce((sum,c)=>sum+topics[c].length,0)
+const topicTotal=assessmentCategories.reduce((sum,c)=>sum+topics[c].length,0)
+function materialHref(category:Category,topic?:string){
+  const base=category==='skb'?'#/skb':'#/materi/'+category
+  return topic?base+'/'+topic:base
+}
 function categoryProgress(state:AppState,c:Category){return Math.round(state.learned.filter(k=>k.startsWith(c+'/')&&topics[c].some(t=>k===c+'/'+t.id)).length/topics[c].length*100)}
 function CategoryCard({category,state}:{category:Category;state:AppState}){
   const c=info[category],progress=categoryProgress(state,category)
@@ -25,14 +30,15 @@ function CategoryCard({category,state}:{category:Category;state:AppState}){
 export function Home({state}:{state:AppState}){
   const latest=state.results[0],latestStats=latest?summarize(latest.session):null
   const latestInventory=latest?.session.questions[0].format==='preference'
+  const latestAssessment=latestStats?.skb??latestStats?.psiko
   return <>
     <PageHeading title="Belajar lebih siap." description="Latihan CPNS yang terarah, mulai dari pemahaman hingga simulasi ujian."/>
     <section className="hero">
-      <div className="hero-main"><div className="hero-kicker"><Sparkles size={15}/> Persiapan CPNS</div><h2>Setiap latihan,<br/>satu langkah lebih siap.</h2><p>Kuasai materi TWK, TIU, TKP dan psikotes. Berlatih dengan pembahasan, lalu ukur kesiapanmu melalui tryout.</p><div className="hero-actions"><a className="button light" href="#/materi">Mulai belajar <ArrowRight size={18}/></a><a className="button hero-outline" href="#/tryout"><Play size={17}/> Pilih tryout</a></div></div>
+      <div className="hero-main"><div className="hero-kicker"><Sparkles size={15}/> Persiapan CPNS</div><h2>Setiap latihan,<br/>satu langkah lebih siap.</h2><p>Pelajari materi SKD, Psikotes, dan SKB Pranata Komputer. Berlatih dengan pembahasan, lalu ukur kesiapanmu melalui tryout.</p><div className="hero-actions"><a className="button light" href="#/materi">Mulai belajar <ArrowRight size={18}/></a><a className="button hero-outline" href="#/tryout"><Play size={17}/> Pilih tryout</a></div></div>
       <div className="hero-visual" aria-label="Ringkasan materi dan latihan">
         <div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/>
         <div className="hero-study"><div className="study-head"><span className="study-icon"><GraduationCap size={26}/></span><div><strong>Ruang belajarmu</strong><small>Belajar sesuai ritmemu</small></div></div>
-          <div className="hero-stat-grid"><div><b>{questions.length}</b><small>Soal latihan</small></div><div><b>{topicTotal}</b><small>Topik materi</small></div></div>
+          <div className="hero-stat-grid"><div><b>{questions.length+eligible('skb').length}</b><small>Soal latihan</small></div><div><b>{topicTotal}</b><small>Topik materi</small></div></div>
           <div className="study-progress"><span><CheckCircle2 size={16}/> Materi selesai</span><b>{state.learned.length}/{topicTotal}</b></div><div className="study-track"><div style={{width:state.learned.length/topicTotal*100+'%'}}/></div>
         </div>
         <div className="hero-float"><ShieldCheck size={19}/><span>Tanpa biaya &amp; login</span></div>
@@ -42,11 +48,11 @@ export function Home({state}:{state:AppState}){
     <div className="section-heading"><div><h2>Pilih materi belajar</h2><p>Pelajari konsep, kerjakan contoh, dan latih kemampuanmu.</p></div><a href="#/materi" className="text-link">Semua materi <ArrowRight size={16}/></a></div>
     <div className="category-grid">{categories.map(c=><CategoryCard key={c} category={c} state={state}/>)}</div>
     <div className="dashboard-bottom"><section className="card dashboard-tryout"><div className="section-heading compact"><h2>Siap untuk simulasi?</h2><span className="section-icon"><Target size={22}/></span></div><p>Rasakan latihan dengan timer, navigasi soal, skor dan pembahasan setelah selesai.</p><div className="mini-exam-preview"><div><strong>Simulasi SKD penuh</strong><span>30 TWK · 35 TIU · 45 TKP</span></div><span className="preview-time"><Clock3 size={16}/>100 menit</span></div><a href="#/tryout" className="button primary">Lihat paket tryout <ArrowRight size={17}/></a></section>
-      <section className="card recent-card"><div className="section-heading compact"><h2>Aktivitas terakhir</h2><span className="section-icon"><History size={22}/></span></div>{latest&&latestStats?<><div className="recent-entry"><div><b>{latest.session.config.name}</b><small>{fmtDate(latest.finishedAt)}</small></div><strong className="recent-score">{latestInventory?latestStats.answered+'/'+latest.session.questions.length+' terisi':latestStats.skdMax?latestStats.skdScore+'/'+latestStats.skdMax:latestStats.psiko?.score+'/'+latestStats.psiko?.max}</strong></div><a className="text-link" href={'#/hasil/'+latest.session.id}>{latestInventory?'Lihat hasil':'Lihat pembahasan'} <ArrowRight size={16}/></a></>:<div className="quiet-empty"><History size={25}/><b>Belum ada riwayat</b><p>Hasil latihan pertamamu akan muncul di sini.</p></div>}</section></div>
+      <section className="card recent-card"><div className="section-heading compact"><h2>Aktivitas terakhir</h2><span className="section-icon"><History size={22}/></span></div>{latest&&latestStats?<><div className="recent-entry"><div><b>{latest.session.config.name}</b><small>{fmtDate(latest.finishedAt)}</small></div><strong className="recent-score">{latestInventory?latestStats.answered+'/'+latest.session.questions.length+' terisi':latestStats.skdMax?latestStats.skdScore+'/'+latestStats.skdMax:latestAssessment&&latestAssessment.score+'/'+latestAssessment.max}</strong></div><a className="text-link" href={'#/hasil/'+latest.session.id}>{latestInventory?'Lihat hasil':'Lihat pembahasan'} <ArrowRight size={16}/></a></>:<div className="quiet-empty"><History size={25}/><b>Belum ada riwayat</b><p>Hasil latihan pertamamu akan muncul di sini.</p></div>}</section></div>
   </>
 }
 export function Materials({state,category}:{state:AppState;category?:Category}){
-  if(!category)return <><PageHeading title="Materi pembelajaran" description="Pilih kategori dan pelajari topik secara bertahap."/><div className="category-grid material-grid">{categories.map(c=><CategoryCard key={c} category={c} state={state}/>)}</div><div className="info-notice"><BookOpen size={20}/><div><strong>Belajar dengan pemahaman</strong><p>Setiap topik memiliki teori, contoh soal, kunci dan pembahasan. Psikotes adalah latihan tambahan, bukan bagian SKD resmi.</p></div></div></>
+  if(!category)return <><PageHeading title="Materi pembelajaran" description="Pilih kategori dan pelajari topik secara bertahap." actions={<a href="#/skb" className="button secondary">Materi SKB <ArrowRight size={17}/></a>}/><div className="category-grid material-grid">{categories.map(c=><CategoryCard key={c} category={c} state={state}/>)}</div><div className="info-notice"><BookOpen size={20}/><div><strong>Belajar dengan pemahaman</strong><p>Setiap topik memiliki teori, contoh soal, kunci dan pembahasan. Psikotes adalah latihan tambahan, bukan bagian SKD resmi.</p></div></div></>
   const c=info[category]
   return <><Breadcrumb items={[{name:'Materi',href:'#/materi'},{name:c.name}]}/><div className="category-header card"><CategoryIcon category={category}/><div><h1>{category==='psiko'?c.name:c.fullName}</h1><p>{c.description}</p><div className="category-header-stats"><span>{topics[category].length} topik</span><span>{eligible(category).length} soal</span></div></div><a className="button primary" href={'#/latihan/'+category}>Latihan soal <ArrowRight size={17}/></a></div>
     {category==='psiko'&&<PsychotestCards/>}
@@ -54,17 +60,55 @@ export function Materials({state,category}:{state:AppState;category?:Category}){
     <ProgressBar value={categoryProgress(state,category)} category={category}/>
     <div className="topic-list">{topics[category].map((t,i)=><a className="topic-row card" key={t.id} href={'#/materi/'+category+'/'+t.id}><span className={'topic-number '+(state.learned.includes(category+'/'+t.id)?'done':'')}>{state.learned.includes(category+'/'+t.id)?<Check size={19}/>:String(i+1).padStart(2,'0')}</span><div className="topic-text"><h3>{t.title}</h3><p>{t.summary}</p><span>{eligible(category,t.id).length} soal latihan</span></div><ChevronRight size={21} className="muted"/></a>)}</div></>
 }
+export function SkbPage({state,onSelect}:{state:AppState;onSelect:(config:ExamConfig)=>void}){
+  const active=state.active?.questions[0]?.category==='skb'
+  const progress=categoryProgress(state,'skb')
+  return <>
+    <Breadcrumb items={[{name:'Materi',href:'#/materi'},{name:'SKB'}]}/>
+    <div className="category-header card">
+      <CategoryIcon category="skb"/>
+      <div><h1>Pranata Komputer Ahli Pertama</h1><p>Pelajari enam topik SKB dan kerjakan contoh soal dengan pembahasan langsung.</p>
+        <div className="category-header-stats"><span>{skbTopics.length} topik</span><span>{eligible('skb').length} contoh soal</span></div>
+      </div>
+      {active?<a className="button primary" href="#/ujian">Lanjutkan sesi <ArrowRight size={17}/></a>
+        :<button className="button primary" onClick={()=>onSelect(skbExam)}>Pilih tryout <ArrowRight size={17}/></button>}
+    </div>
+    <div className="section-heading">
+      <div><h2>Materi SKB</h2><p>Komposisi simulasi · {totalQuestions(skbExam)} soal · {skbExam.minutes} menit</p></div>
+      <span className="muted">{progress}% materi dipelajari</span>
+    </div>
+    <ProgressBar value={progress} category="skb"/>
+    <div className="topic-list">{skbTopics.map((topic,index)=>{
+      const learned=state.learned.includes('skb/'+topic.id)
+      return <a className="topic-row card" key={topic.id} href={materialHref('skb',topic.id)}>
+        <span className={'topic-number '+(learned?'done':'')}>{learned?<Check size={19}/>:index+1}</span>
+        <div className="topic-text"><h3>{topic.title}</h3><p>{topic.summary}</p><span>{eligible('skb',topic.id).length} contoh soal · {topic.tryoutCount} soal tryout</span></div>
+        <ChevronRight size={21} className="muted"/>
+      </a>
+    })}</div>
+  </>
+}
+function StudyExample({question,number}:{question:Question;number:number}){
+  const [answer,setAnswer]=useState<string>()
+  return <details className="skb-example">
+    <summary>Contoh soal {number}</summary>
+    <QuestionView question={question} answer={answer} onAnswer={setAnswer} showExplanation={!!answer}/>
+  </details>
+}
 export function Lesson({category,topicId,state,onLearn}:{category:Category;topicId:string;state:AppState;onLearn:()=>void}){
   const t=topics[category].find(x=>x.id===topicId)
-  if(!t)return <Empty title="Topik tidak ditemukan" description="Pilih topik lain untuk melanjutkan." action={<a className="button primary" href={'#/materi/'+category}>Kembali ke materi</a>}/>
-  const q=eligible(category,t.id)[0],learned=state.learned.includes(category+'/'+t.id)
-  return <><Breadcrumb items={[{name:'Materi',href:'#/materi'},{name:info[category].name,href:'#/materi/'+category},{name:t.title}]}/><div className="lesson-layout"><article className="lesson card"><div className="lesson-top"><CategoryTag category={category}/><span className="muted">{eligible(category,t.id).length} soal latihan</span></div><h1>{t.title}</h1><p className="lesson-intro">{t.summary}</p>
+  if(!t)return <Empty title="Topik tidak ditemukan" description="Pilih topik lain untuk melanjutkan." action={<a className="button primary" href={materialHref(category)}>Kembali ke materi</a>}/>
+  const examples=eligible(category,t.id),learned=state.learned.includes(category+'/'+t.id)
+  return <><Breadcrumb items={[{name:'Materi',href:'#/materi'},{name:info[category].name,href:materialHref(category)},{name:t.title}]}/><div className="lesson-layout"><article className="lesson card"><div className="lesson-top"><CategoryTag category={category}/><span className="muted">{examples.length} {category==='skb'?'contoh soal':'soal latihan'}</span></div><h1>{t.title}</h1><p className="lesson-intro">{t.summary}</p>
     {t.sections.map((s,i)=><section key={i} className="lesson-section"><h2>{s.title}</h2><p>{s.body}</p></section>)}
     <div className="tip-box"><div><Sparkles size={19}/><b>Tips pengerjaan</b></div><ul>{t.tips.map(tip=><li key={tip}>{tip}</li>)}</ul></div>
-    <section className="lesson-section example"><h2>Contoh soal &amp; pembahasan</h2><QuestionView question={q} showExplanation example/></section>
+    <section className="lesson-section example"><h2>Contoh soal &amp; pembahasan</h2>
+      {category==='skb'?examples.map((question,index)=><StudyExample key={question.id} question={question} number={index+1}/>)
+        :<QuestionView question={examples[0]} showExplanation example/>}
+    </section>
     {t.source&&<p className="source-line">Rujukan: <a href={t.source} target="_blank" rel="noreferrer">{t.source}</a></p>}
     <div className="lesson-actions"><button className={'button '+(learned?'secondary':'primary')} onClick={onLearn}><CheckCircle2 size={18}/>{learned?'Sudah dipelajari':'Tandai selesai dipelajari'}</button><a className="button primary" href={'#/latihan/'+category+'/'+topicId}>Latihan topik <ArrowRight size={17}/></a></div>
-  </article><aside className="card lesson-sidebar"><h3>Topik {info[category].name}</h3>{topics[category].map(s=><a key={s.id} className={'lesson-nav '+(s.id===topicId?'active':'')} href={'#/materi/'+category+'/'+s.id}>{state.learned.includes(category+'/'+s.id)?<CheckCircle2 size={17}/>:<BookOpen size={17}/>}<span>{s.title}</span></a>)}<a className="text-link" href={'#/materi/'+category}><ArrowLeft size={16}/> Semua topik</a></aside></div></>
+  </article><aside className="card lesson-sidebar"><h3>Topik {info[category].name}</h3>{topics[category].map(s=><a key={s.id} className={'lesson-nav '+(s.id===topicId?'active':'')} href={materialHref(category,s.id)}>{state.learned.includes(category+'/'+s.id)?<CheckCircle2 size={17}/>:<BookOpen size={17}/>}<span>{s.title}</span></a>)}<a className="text-link" href={materialHref(category)}><ArrowLeft size={16}/> Semua topik</a></aside></div></>
 }
 export function PracticeSetup({category,initialTopic,onStart,mistakeIds}:{category:Category;initialTopic?:string;onStart:(topic:string,difficulty:Difficulty|'all',count:number,minutes:number,review:boolean)=>void;mistakeIds:string[]}){
   const [topic,setTopic]=useState(initialTopic&&topics[category].some(t=>t.id===initialTopic)?initialTopic:'all')
@@ -72,7 +116,7 @@ export function PracticeSetup({category,initialTopic,onStart,mistakeIds}:{catego
   const [timed,setTimed]=useState(false),[review,setReview]=useState(false)
   const pool=eligible(category,topic,difficulty).filter(q=>!review||mistakeIds.includes(q.id))
   const selected=Math.min(amount,pool.length)
-  return <><Breadcrumb items={[{name:'Materi',href:'#/materi'},{name:info[category].name,href:'#/materi/'+category},{name:'Latihan'}]}/><PageHeading title={'Latihan '+info[category].name} description="Atur sesi belajar. Pembahasan langsung muncul setelah memilih jawaban."/><section className="card setup-card">
+  return <><Breadcrumb items={[{name:'Materi',href:'#/materi'},{name:info[category].name,href:materialHref(category)},{name:'Latihan'}]}/><PageHeading title={'Latihan '+info[category].name} description="Atur sesi belajar. Pembahasan langsung muncul setelah memilih jawaban."/><section className="card setup-card">
     <div className="setup-intro"><CategoryIcon category={category}/><div><h2>Pengaturan latihan</h2><p>{pool.length} soal tersedia berdasarkan pilihanmu.</p></div></div>
     <div className="form-grid"><label>Topik<select value={topic} onChange={e=>setTopic(e.target.value)}><option value="all">Semua topik</option>{topics[category].map(t=><option key={t.id} value={t.id}>{t.title}</option>)}</select></label><label>Tingkat kesulitan<select value={difficulty} onChange={e=>setDifficulty(e.target.value as Difficulty|'all')}><option value="all">Semua tingkat</option><option value="dasar">Dasar</option><option value="sedang">Sedang</option><option value="sulit">Sulit</option></select></label></div>
     <label className="field-label">Jumlah soal</label><div className="choices">{[5,10,20].map(n=><button key={n} className={'choice '+(amount===n?'active':'')} onClick={()=>setAmount(n)}>{n} soal</button>)}<button className={'choice '+(amount===999?'active':'')} onClick={()=>setAmount(999)}>Semua</button></div>
@@ -116,7 +160,7 @@ export function ExamPage({session,onChange,onFinish}:{session:Session;onChange:(
   const inventory=q.format==='preference', kraepelin=session.config.id==='kraepelin'
   const unit=inventory?'pasangan':kraepelin?'isian':'soal'
   const sourcePack=sourceExams.some(exam=>exam.id===session.config.id)
-  const exit=psychotestHref(session.config.id)??(practice&&!sourcePack?'#/materi':'#/tryout')
+  const exit=q.category==='skb'?'#/skb':psychotestHref(session.config.id)??(practice&&!sourcePack?'#/materi':'#/tryout')
   const move=(i:number)=>{onChange({...session,index:Math.max(0,Math.min(total-1,i))});setShowNumbers(false)}
   function setAnswer(questionId: string, answer: string){
     if((practice&&selected)||remainingSeconds(session.deadline)===0)return
@@ -134,7 +178,7 @@ export function ExamPage({session,onChange,onFinish}:{session:Session;onChange:(
       <QuestionView question={q} answer={selected} onAnswer={practice&&selected?undefined:id=>setAnswer(q.id,id)} showExplanation={practice&&!!selected}/>
       <div className="question-footer"><button className="button secondary" disabled={session.index===0} onClick={()=>move(session.index-1)}><ChevronLeft size={18}/> Sebelumnya</button><button className="button secondary mobile-numbers" onClick={()=>setShowNumbers(!showNumbers)}><Layers3 size={17}/> Nomor</button>{session.index<total-1?<button className="button primary" onClick={()=>move(session.index+1)}>Selanjutnya <ChevronRight size={18}/></button>:<button className="button primary" onClick={()=>setConfirm(true)}>Selesai <Check size={18}/></button>}</div>
     </article><aside className={'card number-panel '+(showNumbers?'show':'')}><div className="section-heading compact"><h2>Navigasi soal</h2><button className="icon-button close-number" onClick={()=>setShowNumbers(false)} aria-label="Tutup navigasi"><X size={19}/></button></div><div className="nav-summary"><b>{answered}/{total}</b><span>Terjawab</span></div>
-      {categories.filter(c=>session.questions.some(q=>q.category===c)).map(c=><div className="number-group" key={c}><div className="number-category"><CategoryTag category={c}/><span>{session.questions.filter(q=>q.category===c&&session.answers[q.id]).length}/{session.questions.filter(q=>q.category===c).length}</span></div><div className="number-grid">{session.questions.map((item,i)=>{
+      {assessmentCategories.filter(c=>session.questions.some(q=>q.category===c)).map(c=><div className="number-group" key={c}><div className="number-category"><CategoryTag category={c}/><span>{session.questions.filter(q=>q.category===c&&session.answers[q.id]).length}/{session.questions.filter(q=>q.category===c).length}</span></div><div className="number-grid">{session.questions.map((item,i)=>{
         if(item.category!==c)return null
         const number=i+1
         return <button key={item.id} onClick={()=>move(i)} aria-label={'Soal '+number+(session.answers[item.id]?', dijawab':', belum dijawab')+(session.marked.includes(item.id)?', ditandai':'')} aria-current={session.index===i?'step':undefined} className={'number '+(session.answers[item.id]?'answered ':'')+(session.marked.includes(item.id)?'flagged ':'')+(session.index===i?'current':'')}>{number}{session.marked.includes(item.id)&&<i/>}</button>
@@ -145,10 +189,10 @@ export function ExamPage({session,onChange,onFinish}:{session:Session;onChange:(
 }
 export function ResultPage({result}:{result:Result}){
   const s=result.session,stats=summarize(s)
-  const [filter,setFilter]=useState<'all'|'missed'>('all'),[cat,setCat]=useState<Category|'all'>('all'),[expanded,setExpanded]=useState<string[]>([])
+  const [filter,setFilter]=useState<'all'|'missed'>('all'),[group,setGroup]=useState('all'),[expanded,setExpanded]=useState<string[]>([])
   const inventory=s.questions[0].format==='preference', mode=psychotestModes.find(mode=>mode.id===s.config.id)
   const sourcePack=sourceExams.some(exam=>exam.id===s.config.id)
-  const retry=psychotestHref(s.config.id)??(s.mode==='practice'&&!sourcePack?'#/materi':'#/tryout')
+  const retry=stats.skb?'#/skb':psychotestHref(s.config.id)??(s.mode==='practice'&&!sourcePack?'#/materi':'#/tryout')
   const seconds=elapsed(result)
   if(inventory)return <>
     <Breadcrumb items={[{name:'Riwayat',href:'#/riwayat'},{name:'Hasil'}]}/>
@@ -159,19 +203,21 @@ export function ResultPage({result}:{result:Result}){
     </section>
   </>
   const accuracy=mode?.subtest==='ketelitian-cepat'&&stats.psiko
-  const filtered=s.questions.filter(q=>(cat==='all'||q.category===cat)&&(filter==='all'||scoreQuestion(q,s.answers[q.id])<maximum(q)))
+  const filtered=s.questions.filter(q=>(group==='all'||(stats.skb?q.topic:q.category)===group)&&(filter==='all'||scoreQuestion(q,s.answers[q.id])<maximum(q)))
+  const breakdown=stats.skb?stats.topics:stats.topics.filter(t=>t.percent<100).slice(0,5)
+  const groups=stats.skb?stats.topics.map(t=>({id:t.topic,label:topicName(t)})):stats.byCategory.map(c=>({id:c.category,label:info[c.category].name}))
   return <><Breadcrumb items={[{name:'Riwayat',href:'#/riwayat'},{name:'Hasil'}]}/><PageHeading title="Hasil & pembahasan" description={s.config.name+' · '+fmtDate(result.finishedAt)} actions={<a className="button primary" href={retry}><RotateCcw size={17}/> Latihan lagi</a>}/>
     <section className="result-hero card"><div><div className="result-icon"><Trophy size={31}/></div><h2>Sesi selesai!</h2><p>{stats.answered}/{s.questions.length} {mode?.id==='kraepelin'?'isian':'soal'} dijawab · {durationText(seconds)}</p>{stats.officialPassed!==null&&<div className={'result-status '+(stats.officialPassed?'pass':'fail')}>{stats.officialPassed?<CheckCircle2 size={18}/>:<CircleHelp size={18}/>} {stats.officialPassed?'Memenuhi ambang batas SKD':'Belum memenuhi seluruh ambang batas'}</div>}</div>
-      <div className="result-totals">{stats.skdMax>0&&<div><span>Skor SKD</span><strong>{stats.skdScore}<small>/{stats.skdMax}</small></strong></div>}{stats.psiko&&<div><span>Skor psikotes</span><strong>{stats.psiko.score}<small>/{stats.psiko.max}</small></strong></div>}</div>
+      <div className="result-totals">{stats.skdMax>0&&<div><span>Skor SKD</span><strong>{stats.skdScore}<small>/{stats.skdMax}</small></strong></div>}{stats.skb&&<div><span>Skor SKB</span><strong>{stats.skb.score}<small>/{stats.skb.max}</small></strong></div>}{stats.psiko&&<div><span>Skor psikotes</span><strong>{stats.psiko.score}<small>/{stats.psiko.max}</small></strong></div>}</div>
     </section>
     <div className="section-heading"><h2>Rincian nilai</h2></div><div className="score-grid">{stats.byCategory.map(c=><article className="card score-card" key={c.category}><div className="score-top"><CategoryIcon category={c.category} small/><b>{info[c.category].name}</b></div><strong className="score-number">{c.score}<small> / {c.max}</small></strong><ProgressBar value={c.percent} category={c.category}/><div className="score-caption">{c.percent}% capaian · {c.answered}/{c.count} dijawab</div>{c.threshold!==null&&<span className={'threshold '+(c.passed?'pass':'fail')}>{c.passed?'Memenuhi':'Belum memenuhi'} · ambang {c.threshold}</span>}</article>)}
       {accuracy&&<article className="card score-card"><div className="score-top"><Target size={19}/><b>Akurasi jawaban</b></div><strong className="score-number">{accuracy.answered?Math.round(accuracy.score/accuracy.answered*100)+'%':'—'}</strong><div className="score-caption">{accuracy.score} benar dari {accuracy.answered} dijawab</div></article>}
       {accuracy&&<article className="card score-card"><div className="score-top"><Clock3 size={19}/><b>Kecepatan</b></div><strong className="score-number">{seconds?Math.round(stats.answered*60/seconds):'—'}</strong><div className="score-caption">Jawaban per menit</div></article>}
     </div>
     {s.config.official&&<p className="disclaimer">Ambang batas kebutuhan umum TA {RULE_YEAR}. Memenuhi ambang simulasi bukan jaminan kelulusan seleksi sebenarnya.</p>}
-    {!sourcePack&&<section className="card topics-results"><div className="section-heading compact"><h2>Topik yang perlu diperkuat</h2><Target size={21}/></div>{stats.topics.filter(t=>t.percent<100).length?stats.topics.filter(t=>t.percent<100).slice(0,5).map(t=><div className="topic-result" key={t.category+t.topic}><div><CategoryTag category={t.category}/><b>{topicName(t)}</b></div><div className="topic-result-progress"><ProgressBar value={t.percent} category={t.category}/><span>{t.percent}%</span></div><a href={psychotestHref(t.topic)??'#/materi/'+t.category+'/'+t.topic} className="text-link">Pelajari <ChevronRight size={15}/></a></div>):<p>Semua topik pada sesi ini memperoleh nilai maksimal. Lanjutkan latihan untuk menjaga konsistensi.</p>}</section>}
+    {!sourcePack&&<section className="card topics-results"><div className="section-heading compact"><h2>{stats.skb?'Capaian per topik':'Topik yang perlu diperkuat'}</h2><Target size={21}/></div>{breakdown.length?breakdown.map(t=><div className="topic-result" key={t.category+t.topic}><div><CategoryTag category={t.category}/><b>{topicName(t)}</b></div><div className="topic-result-progress"><ProgressBar value={t.percent} category={t.category}/><span>{t.percent}%</span></div><a href={psychotestHref(t.topic)??materialHref(t.category,t.topic)} className="text-link">Pelajari <ChevronRight size={15}/></a></div>):<p>Semua topik pada sesi ini memperoleh nilai maksimal. Lanjutkan latihan untuk menjaga konsistensi.</p>}</section>}
     <div className="section-heading"><div><h2>Pembahasan soal</h2><p>Periksa kunci, jawabanmu, dan alasan di balik penilaian.</p></div></div>
-    <div className="review-controls"><div className="segmented"><button className={filter==='all'?'active':''} onClick={()=>setFilter('all')}>Semua soal</button><button className={filter==='missed'?'active':''} onClick={()=>setFilter('missed')}>Perlu diulang</button></div><select aria-label="Filter kategori" value={cat} onChange={e=>setCat(e.target.value as Category|'all')}><option value="all">Semua kategori</option>{stats.byCategory.map(c=><option key={c.category} value={c.category}>{info[c.category].name}</option>)}</select></div>
+    <div className="review-controls"><div className="segmented"><button className={filter==='all'?'active':''} onClick={()=>setFilter('all')}>Semua soal</button><button className={filter==='missed'?'active':''} onClick={()=>setFilter('missed')}>Perlu diulang</button></div><select aria-label={stats.skb?'Filter topik':'Filter kategori'} value={group} onChange={e=>setGroup(e.target.value)}><option value="all">{stats.skb?'Semua topik':'Semua kategori'}</option>{groups.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}</select></div>
     <div className="review-list">{filtered.length?filtered.map(q=>{
       const points=scoreQuestion(q,s.answers[q.id]), max=maximum(q), open=expanded.includes(q.id)
       const number=s.questions.findIndex(item=>item.id===q.id)+1
@@ -200,6 +246,7 @@ export function HistoryPage({state,onClear}:{state:AppState;onClear:()=>void}){
         <div><b>{s.config.name}</b><span>{fmtDate(r.finishedAt)} · {s.questions.length} {unit}</span></div>
         <div className="history-score">
           {stats.skdMax>0&&<b>{stats.skdScore}/{stats.skdMax}</b>}
+          {stats.skb&&<small>SKB {stats.skb.score}/{stats.skb.max}</small>}
           {inventory?<small>{stats.answered}/{s.questions.length} terisi</small>:stats.psiko&&<small>Psikotes {stats.psiko.score}/{stats.psiko.max}</small>}
         </div><ChevronRight size={19}/>
       </a>
