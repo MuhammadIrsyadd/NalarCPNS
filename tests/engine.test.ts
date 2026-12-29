@@ -6,7 +6,8 @@ import { hotsQuestions } from '../src/data/hots-02.ts'
 import { moduleAQuestions,moduleBQuestions } from '../src/data/hots-modules.ts'
 import { skbExam,skbTopics } from '../src/data/skb.ts'
 import { pengadaanExam,pengadaanTopics } from '../src/data/skb-pengadaan.ts'
-import { pengadaanExamples,pengadaanTryoutQuestions,skbExamples,skbTryoutQuestions } from '../src/data/skb-questions.ts'
+import { skbPacks } from '../src/data/skb-formations.ts'
+import { pengadaanExamples,pengadaanTryoutQuestions,skbExamQuestions,skbExamples,skbTryoutQuestions } from '../src/data/skb-questions.ts'
 import { psychotestModes, psychotestQuestions, kraepelinColumnLength } from '../src/data/psychotest.ts'
 import { createExam, createPractice, createPsychotest, createSourcePractice, eligible, maximum, refreshPracticeCopy, remainingSeconds, scoreQuestion, summarize, totalQuestions } from '../src/lib/engine.ts'
 import { categories } from '../src/types.ts'
@@ -202,14 +203,22 @@ test('saved HOTS sessions use current wording without changing prior answers or 
   }
 })
 
-const skbPacks=[
+const skbCases=[
   {exam:skbExam,topics:skbTopics,examples:skbExamples,tryout:skbTryoutQuestions,distribution:[15,17,18,15,17,18]},
   {exam:pengadaanExam,topics:pengadaanTopics,examples:pengadaanExamples,tryout:pengadaanTryoutQuestions,distribution:[27,23,31,19]},
+  ...skbPacks.map(({formation})=>({
+    exam:formation.exam,
+    topics:formation.topics,
+    examples:formation.topics.flatMap(topic=>eligible('skb',topic.id)),
+    tryout:skbExamQuestions.get(formation.exam.id)!,
+    distribution:[25,25,25,25],
+  })),
 ]
 
 test('SKB lesson and exam banks use unique prompts, stable IDs and valid answers',()=>{
-  const all=skbPacks.flatMap(pack=>[...pack.examples,...pack.tryout])
-  assert.equal(all.length,250)
+  const all=skbCases.flatMap(pack=>[...pack.examples,...pack.tryout])
+  assert.equal(skbCases.length,8)
+  assert.equal(all.length,970)
   assert.equal(new Set(all.map(q=>q.id)).size,all.length)
   assert.equal(new Set(all.map(q=>q.prompt)).size,all.length)
   for(const q of all){
@@ -221,7 +230,7 @@ test('SKB lesson and exam banks use unique prompts, stable IDs and valid answers
   }
 })
 
-for(const pack of skbPacks){
+for(const pack of skbCases){
   test(pack.exam.name+' has a distinct 100-question, 90-minute exam and five examples per topic',()=>{
     assert.equal(pack.examples.length,pack.topics.length*5)
     assert.equal(pack.tryout.length,100)

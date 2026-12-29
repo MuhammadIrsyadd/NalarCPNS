@@ -1,15 +1,14 @@
-import type { ExamConfig } from '../types.ts'
-import { skbExam, skbTopics, type SkbTopic } from './skb.ts'
+import { skbExam, skbTopics } from './skb.ts'
 import { pengadaanExam, pengadaanTitle, pengadaanTopics } from './skb-pengadaan.ts'
+import type { SkbFormation } from './skb-pack.ts'
+import { polhutPack } from './skb-polhut.ts'
+import { peradilanPack } from './skb-peradilan.ts'
+import { tahananPack } from './skb-tahanan.ts'
+import { imigrasiPack } from './skb-imigrasi.ts'
+import { auditorPack } from './skb-auditor.ts'
+import { perawatPack } from './skb-perawat.ts'
 
-type SkbFormation = {
-  id: string
-  title: string
-  description: string
-  exam: ExamConfig
-  topics: SkbTopic[]
-  additional?: {title: string; components: {name: string; weight: number}[]}
-}
+export const skbPacks = [polhutPack, peradilanPack, tahananPack, imigrasiPack, auditorPack, perawatPack]
 
 export const skbFormations: SkbFormation[] = [
   {
@@ -35,6 +34,7 @@ export const skbFormations: SkbFormation[] = [
       ],
     },
   },
+  ...skbPacks.map(pack => pack.formation),
 ]
 
 export function formationForTopic(topicId: string) {

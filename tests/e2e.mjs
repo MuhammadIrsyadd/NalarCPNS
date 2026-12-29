@@ -42,7 +42,7 @@ try {
   await page.locator('.review-trigger').first().click()
   await page.locator('.review-body .explanation').waitFor()
   await route('/tryout')
-  assert.equal(await page.locator('.exam-card').count(),9)
+  assert.equal(await page.locator('.exam-card').count(),15)
   await page.locator('.exam-card').filter({hasText:'Mini gabungan'}).getByRole('button',{name:'Pilih paket'}).click()
   await page.getByRole('button',{name:'Mulai tryout'}).click()
   await page.waitForURL('**/#/ujian')
@@ -289,6 +289,50 @@ try {
   assert.equal(await page.locator('.topic-result').count(),4)
   await page.getByLabel('Filter topik').selectOption('pbj-kontrak')
   assert.equal(await page.locator('.review-card').count(),31)
+
+  const newFormations=[
+    ['Polisi Kehutanan Ahli Pertama','polhut'],
+    ['Analis Perkara Peradilan / Calon Hakim','peradilan'],
+    ['Penjaga Tahanan','tahanan'],
+    ['Pemeriksa Keimigrasian Pemula','imigrasi'],
+    ['Auditor Ahli Pertama','auditor'],
+    ['Perawat Terampil','perawat'],
+  ]
+  for(const [name,id] of newFormations){
+    await route('/skb')
+    assert.equal(await page.locator('.exam-card').count(),8)
+    await page.getByRole('link',{name:'Buka materi '+name,exact:true}).click()
+    await page.getByRole('heading',{name,level:1,exact:true}).waitFor()
+    await page.waitForURL('**/#/skb/'+id)
+    assert.equal(await page.locator('.topic-row').count(),4)
+    assert.match(await page.locator('.category-header-stats').innerText(),/20 contoh soal/)
+    await page.locator('.topic-row').first().click()
+    await page.locator('.skb-example').first().waitFor()
+    assert.equal(await page.locator('.skb-example').count(),5)
+    assert.equal(await page.locator('.lesson-nav').count(),4)
+    await page.getByRole('link',{name:'Semua topik'}).click()
+    await page.getByRole('button',{name:'Pilih tryout'}).click()
+    assert.match(await page.getByRole('dialog',{name:'SKB '+name,exact:true}).innerText(),/100 soal[\s\S]*90 menit/)
+    if(id!=='perawat') {
+      await page.getByRole('button',{name:'Batal'}).click()
+      continue
+    }
+    await page.getByRole('button',{name:'Mulai tryout'}).click()
+    await page.waitForURL('**/#/ujian')
+    await page.locator('.number').first().waitFor()
+    assert.equal(await page.locator('.number').count(),100)
+    const nurse=await page.evaluate(()=>JSON.parse(localStorage.getItem('nalarcpns-state-v1')).active)
+    assert.equal(nurse.config.id,'skb-perawat')
+    assert.equal(nurse.deadline-nurse.startedAt,90*60000)
+    assert.ok(nurse.questions.every(question=>question.id.startsWith('skb-tryout-perawat-')))
+    await page.locator('.answer-option').nth(nurse.questions[0].options.findIndex(option=>option.points===5)).click()
+    await page.getByRole('button',{name:'Selesaikan ujian',exact:true}).click()
+    await page.getByRole('button',{name:'Kumpulkan jawaban'}).click()
+    await page.getByText('Skor SKB',{exact:true}).waitFor()
+    assert.match(await page.locator('.result-totals').innerText(),/5\/500/)
+    await page.locator('.review-trigger').first().click()
+    await page.locator('.review-body .explanation').waitFor()
+  }
 
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1})
   mobile.on('pageerror',e=>errors.push(e.message))

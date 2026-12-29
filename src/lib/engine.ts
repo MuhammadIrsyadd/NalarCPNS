@@ -5,19 +5,12 @@ import { questions } from '../data/questions.ts'
 import { psychotestQuestions, type PsychotestMode } from '../data/psychotest.ts'
 import { hotsQuestions } from '../data/hots-02.ts'
 import { moduleAQuestions, moduleBQuestions } from '../data/hots-modules.ts'
-import { skbExam } from '../data/skb.ts'
-import { pengadaanExam } from '../data/skb-pengadaan.ts'
-import { pengadaanExamples, pengadaanTryoutQuestions, skbExamples, skbTryoutQuestions } from '../data/skb-questions.ts'
+import { skbExamQuestions, skbPracticeQuestions } from '../data/skb-questions.ts'
 
 const sourceQuestions = new Map([
   [hotsExam.id, hotsQuestions],
   [moduleAExam.id, moduleAQuestions],
   [moduleBExam.id, moduleBQuestions],
-])
-const skbPracticeQuestions = [...skbExamples, ...pengadaanExamples]
-const skbExamQuestions = new Map([
-  [skbExam.id, skbTryoutQuestions],
-  [pengadaanExam.id, pengadaanTryoutQuestions],
 ])
 
 export function shuffle<T>(items: T[], random = Math.random): T[] {

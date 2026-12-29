@@ -1,9 +1,11 @@
 import type { Difficulty } from '../types.ts'
 import { objective } from './questions.ts'
+import { skbExam } from './skb.ts'
+import { pengadaanExam } from './skb-pengadaan.ts'
 import { pengadaanBank } from './skb-pengadaan-questions.ts'
+import { skbPacks } from './skb-formations.ts'
+import type { Item, TopicQuestions } from './skb-pack.ts'
 
-type Item = [prompt: string, answer: string, alternatives: [string, string, string, string], explanation: string]
-type TopicQuestions = { examples: Item[], tryout: Item[] }
 
 const enterprise: TopicQuestions = {
   examples: [
@@ -199,3 +201,16 @@ export const skbExamples = buildQuestions(bank, 'examples')
 export const skbTryoutQuestions = buildQuestions(bank, 'tryout')
 export const pengadaanExamples = buildQuestions(pengadaanBank, 'examples')
 export const pengadaanTryoutQuestions = buildQuestions(pengadaanBank, 'tryout')
+
+export const skbPracticeQuestions = [
+  ...skbExamples, ...pengadaanExamples,
+  ...skbPacks.flatMap(pack => buildQuestions(pack.bank, 'examples')),
+]
+
+export const skbExamQuestions = new Map([
+  [skbExam.id, skbTryoutQuestions],
+  [pengadaanExam.id, pengadaanTryoutQuestions],
+])
+for (const {formation, bank} of skbPacks) {
+  skbExamQuestions.set(formation.exam.id, buildQuestions(bank, 'tryout'))
+}
